@@ -786,3 +786,58 @@ a {
     align-items: baseline;
     gap: 8px;
 }
+
+/* what is highlighted, under the search bar, with a button to stop */
+#highlight-chip {
+    position: absolute;
+    top: 52px;
+    left: 50%;
+    transform: translate(-50%, 0);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 120px);
+    padding: 4px 6px 4px 12px;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+    font-size: 0.85rem;
+}
+
+#highlight-chip[hidden] {
+    display: none;
+}
+
+.highlight-swatch {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 1px solid #fff;
+    border-radius: 3px;
+    background: #00e5ff;
+    box-shadow: 0 0 0 1px #00337f;
+}
+
+.highlight-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.highlight-close {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 50%;
+    background: #eee;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.highlight-close:hover,
+.highlight-close:focus-visible {
+    background: #ddd;
+}
