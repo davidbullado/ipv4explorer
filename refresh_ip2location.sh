@@ -3,6 +3,8 @@
 # NRO delegated stats. Each file is (re)downloaded when missing or older than
 # 2 days. A failed download keeps the current file and is reported; the script
 # then exits with an error, after trying every source.
+# IP2Location allows 5 downloads per file and per 24 hours: after a failure, the
+# file is not tried again for 12 hours (deploys run this script too).
 set -u
 
 cd "$(dirname "$0")"
@@ -29,15 +31,25 @@ fail() {
   FAILED=1
 }
 
+# a failed IP2Location download, less than 12 hours ago
+failed_recently() {
+  [ -f "$1.failed" ] && [ -n "$(find "$1.failed" -mmin -720 -print)" ]
+}
+
 refresh_ip2location() {
   local file=$1 code=$2
-  if needs_refresh "$file"; then
+  if needs_refresh "$file" && failed_recently "$file"; then
+    echo "$file: last download failed less than 12 hours ago, not retrying yet"
+    FAILED=1
+  elif needs_refresh "$file"; then
     echo "Downloading $file"
     if wget -q -O "$file.tmp" "https://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=${code}" \
         && unzip -tq "$file.tmp" > /dev/null 2>&1 && unzip -oq "$file.tmp"; then
       mv "$file.tmp" "$file"
+      rm -f "$file.failed"
     else
       fail "$file" "$file.tmp"
+      touch "$file.failed"
     fi
   else
     echo "$file is less than 2 days old, skipping"
