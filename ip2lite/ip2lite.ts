@@ -108,8 +108,12 @@ export function loadData() {
     // Index by end ip.
     ip2lite.ipArrayASN.forEach(function (item) { ip2lite.ipArrayASNIdx.push(item.ipRangeEnd.pVal) });
     console.log("Parse csv ip asn ok: "+ip2lite.ipArrayASNIdx.length);
-    buildASNIndex(ip2lite.ipArrayASN.map((r) => ({
-        start: r.ipRangeStart.pVal, end: r.ipRangeEnd.pVal, asn: r.ASN, name: r.ASNName })));
+    // a generator: no second array of 1.5 million rows in memory
+    buildASNIndex((function* () {
+        for (const r of ip2lite.ipArrayASN) {
+            yield { start: r.ipRangeStart.pVal, end: r.ipRangeEnd.pVal, asn: r.ASN, name: r.ASNName };
+        }
+    })());
 
 
     console.log("Load: ipv4-address-space.csv");

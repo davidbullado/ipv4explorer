@@ -128,7 +128,9 @@ export class IPv4 {
         this.pVal = value;
     }
 
-    public toString = (): string => {
+    // a method, not an arrow function property: millions of addresses are
+    // kept in memory, each with its own copy of the function otherwise
+    public toString(): string {
         return this.pString;
     }
 

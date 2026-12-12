@@ -71,6 +71,18 @@ cd "$APP_DIR"
 sudo -u "$APP_USER" -H npm ci --no-audit --no-fund
 sudo -u "$APP_USER" -H npm run build
 
+echo "==> Swap"
+# safety margin for memory peaks (loading the data, building the app)
+if ! swapon --show | grep -q .; then
+  if [ ! -f /swapfile ]; then
+    fallocate -l 1G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile
+  fi
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 echo "==> Data"
 # The token is only readable by root: pass it to the refresh script as the app user.
 sudo -u "$APP_USER" env IP2LOCATION_TOKEN="$(conf IP2LOCATION_TOKEN)" ./refresh_ip2location.sh \
@@ -87,7 +99,8 @@ Wants=network-online.target
 User=$APP_USER
 WorkingDirectory=$APP_DIR
 Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1${V4_HOST:+ IPV4_LOOKUP_URL=https://$V4_HOST/ip}
-ExecStart=/usr/bin/node app.js
+# the data takes about 1 GB in memory: above Node's default heap limit on a 2 GB droplet
+ExecStart=/usr/bin/node --max-old-space-size=1536 app.js
 Restart=on-failure
 NoNewPrivileges=true
 PrivateTmp=true
@@ -239,7 +252,7 @@ ufw allow 'Nginx Full'
 ufw --force enable
 
 echo "==> Check"
-for i in $(seq 1 30); do
+for i in $(seq 1 90); do  # loading the data takes ~20 s
   curl -fs -o /dev/null http://127.0.0.1/ && break
   sleep 1
 done
