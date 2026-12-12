@@ -93,6 +93,11 @@ router.get('/', (req: express.Request, res: express.Response) => {
 });
 
 router.get('/@zoom=:zoom&ip=:ip', renderShared);
+// no selection, only the zoom level (e.g. after zooming on the home page)
+router.get('/@zoom=:zoom', (req: express.Request, res: express.Response) => {
+    res.render('index', { title: 'IPv4 Explorer', description: SITE_DESCRIPTION, myip: myIp(req),
+        zoomlevel: req.params.zoom });
+});
 router.get('/@ip=:ip&zoom=:zoom', renderShared);
 
 router.get('/ip', (req: express.Request, res: express.Response) => {
