@@ -229,17 +229,17 @@ function updateQueryParamIp(ip: string) {
 }
 
 
-function query(ip, callback) {
+function query(ip, callback: (record: string, server?: string) => void, server: string = "") {
     
     var request = new XMLHttpRequest();
-    request.open('GET', '/whois/'+ip.replace('/','_-_'), true);
+    request.open('GET', '/whois/' + ip.replace('/','_-_') + (server ? '?server=' + encodeURIComponent(server) : ''), true);
     
     request.onload = function() {
       if (request.status >= 200 && request.status < 400) {
         // Success!
         var resp = request.responseText;
         updateQueryParamIp(ip);
-        callback(resp);
+        callback(resp, request.getResponseHeader('X-Whois-Server'));
       } else if (request.status === 429 || request.status === 503) {
         // too many requests, or server busy: the answer explains it
         callback(request.responseText);
@@ -953,6 +953,7 @@ function resetWhois() {
     whoisState = "none";
     (document.querySelector("#show .menu") as HTMLElement).hidden = false;
     document.querySelector("#show .whois").textContent = "";
+    document.querySelector("#show .whois-source").textContent = "";
     setButton("#show .whois-toggle", "fa-address-book", "whois");
     setButton("#show .whois-expand", "fa-expand", "Enlarge");
     setButton("#show .whois-copy", "fa-clipboard", "Copy");
@@ -970,19 +971,33 @@ export function whoisClick() {
     }
     const box: HTMLElement = document.querySelector("#show .whois");
     const subject: string = panelSubject;
+    const source: HTMLElement = document.querySelector("#show .whois-source");
+    const server: string = (document.querySelector("#show .whois-server") as HTMLSelectElement).value;
     whoisState = "loading";
     box.textContent = "Loading the whois record...";
+    source.textContent = "";
     setButton("#show .whois-toggle", "fa-address-book", "Hide whois");
-    query(subject, (record: string) => {
+    query(subject, (record: string, answered?: string) => {
         if (panelSubject !== subject || whoisState !== "loading") {
             return;  // another selection, or hidden meanwhile
         }
         whoisState = "loaded";
         box.textContent = record.trim() || "No whois record found.";
+        if (answered && answered !== "default") {
+            source.textContent = "Server: " + answered;
+        }
         (document.querySelector("#show .whois-expand") as HTMLElement).hidden = false;
         (document.querySelector("#show .whois-copy") as HTMLElement).hidden = false;
-    });
+    }, server);
 }
+
+// another whois server: query it again when a record is shown or loading
+document.querySelector("#show .whois-server").addEventListener("change", () => {
+    if (whoisState !== "none") {
+        whoisState = "none";
+        whoisClick();
+    }
+});
 
 /** copy text to the clipboard, with a fallback where the Clipboard API is missing */
 function copyText(text: string): Promise<void> {

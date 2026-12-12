@@ -587,6 +587,7 @@ a {
 /* whois buttons and record */
 .menu {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     margin-top: 4px;
 }
@@ -840,4 +841,28 @@ a {
 .highlight-close:hover,
 .highlight-close:focus-visible {
     background: #ddd;
+}
+
+/* whois server choice, next to the whois button */
+.menu .whois-server {
+    max-width: 9.5em;
+    padding: 2px 4px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+    color: #333;
+}
+
+.whois-source {
+    color: #888;
+    font-size: 0.75rem;
+}
+
+.whois-source:empty {
+    display: none;
+}
+
+.menu .btn {
+    white-space: nowrap;
 }
