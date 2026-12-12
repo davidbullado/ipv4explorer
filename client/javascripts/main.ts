@@ -22,7 +22,8 @@ let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 
 
 L.tileLayer("/tiles/{z}/{x}/{y}", {
 	maxZoom: 16,
-	attribution: "",
+	// required credit for the IP2Location LITE data (CC BY-SA 4.0)
+	attribution: 'Data: <a href="https://lite.ip2location.com" target="_blank" rel="noopener">IP2Location LITE</a>',
     id: "mapbox.streets",
     noWrap: true,
     bounds: [
