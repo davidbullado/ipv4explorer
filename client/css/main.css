@@ -778,3 +778,11 @@ a {
 #mapid.highlighting .leaflet-tile-pane {
     filter: grayscale(1) brightness(0.5);
 }
+
+/* list of the networks sharing a name: one line each */
+.net-list-compact button {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+}

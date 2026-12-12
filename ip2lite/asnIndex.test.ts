@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { buildASNIndex, searchASN, getASNBlocks, rangeToCidrs } from "./asnIndex";
+import { buildASNIndex, searchASN, getASNBlocks, getNameBlocks, rangeToCidrs } from "./asnIndex";
 
 describe("asnIndex", () => {
     before(() => {
@@ -13,15 +13,26 @@ describe("asnIndex", () => {
     });
 
     it("finds a network by number", () => {
-        expect(searchASN("AS15169").map((r) => r.asn)).to.deep.equal([15169]);
+        expect(searchASN("AS15169").map((r) => r.asns)).to.deep.equal([[15169]]);
         expect(searchASN("13335")[0].name).to.equal("Cloudflare Inc");
         expect(searchASN("AS1")).to.deep.equal([]);
     });
 
-    it("finds networks by name, largest first", () => {
-        expect(searchASN("google").map((r) => r.asn)).to.deep.equal([396982, 15169]);
-        expect(searchASN("google llc")).to.have.length(2);
+    it("groups networks with the same name, largest first", () => {
+        const r = searchASN("google");
+        expect(r).to.have.length(1);
+        expect(r[0].asns).to.deep.equal([396982, 15169]);
+        expect(r[0].count).to.equal(2048 + 512);
+        expect(searchASN("inc").map((g) => g.name)).to.deep.equal(["Cloudflare Inc"]);
         expect(searchASN("-")).to.deep.equal([]);
+    });
+
+    it("merges the blocks of every network with a name", () => {
+        const b = getNameBlocks("GOOGLE LLC");
+        expect(b.networks.map((n) => n.asn)).to.deep.equal([396982, 15169]);
+        expect(b.count).to.equal(2560);
+        expect(b.blocks).to.deep.equal([[134744064, 23], [28536832, 21]].sort((x, y) => x[0] - y[0]));
+        expect(getNameBlocks("nobody")).to.equal(null);
     });
 
     it("merges contiguous ranges into CIDR blocks", () => {

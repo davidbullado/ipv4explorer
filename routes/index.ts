@@ -5,7 +5,7 @@ import express = require('express');
 import { IPv4 } from '../ipv4/index';
 import { IPv4Range } from '../ipv4/ipv4';
 import { getBlockInfo, IBlockInfo } from '../build-tiles/blockInfo';
-import { getASNBlocks } from '../ip2lite/asnIndex';
+import { getASNBlocks, getNameBlocks } from '../ip2lite/asnIndex';
 
 const SITE_DESCRIPTION = 'All 4,294,967,296 IPv4 addresses on one map: registries, countries '
     + 'and networks, from the whole Internet down to a single address.';
@@ -37,6 +37,14 @@ function describe(selection: string): { title: string, description: string } {
                         + `in ${net.ranges.toLocaleString('en-US')} ranges, highlighted on the map of the IPv4 space.` };
             }
         }
+        if (/^name:/.test(selection)) {
+            const net = getNameBlocks(selection.slice(5).replace(/\+/g, ' '), 0);
+            if (net) {
+                return { title: net.name,
+                    description: `${net.name}: ${net.networks.length} networks, ${net.count.toLocaleString('en-US')} IPv4 addresses `
+                        + 'highlighted on the map of the IPv4 space.' };
+            }
+        }
         const range = IPv4Range.newIPv4RangeFromString(selection);
         if (range && range.pRange <= 32) {
             const size = Math.pow(2, 32 - range.pRange);
@@ -55,7 +63,7 @@ function describe(selection: string): { title: string, description: string } {
 }
 
 function renderShared(req: express.Request, res: express.Response) {
-    const ip = String(req.params.ip).slice(0, 64);
+    const ip = String(req.params.ip).slice(0, 200);
     const d = describe(ip);
     res.render('index', { title: d.title + ' · IPv4 Explorer', description: d.description,
         myip: ip, zoomlevel: req.params.zoom });
