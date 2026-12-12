@@ -487,11 +487,38 @@ function showModal (search:IPv4) {
     });
 }
 
+// "Back" link at the top of the panel: from a network to the search results,
+// from a block to its network
+interface IBack {
+    label: string;
+    go: () => void;
+}
+// back link of the next block shown (set by selectRange)
+let nextBlockBack: IBack = null;
+
+function addBackButton(container: HTMLElement, back: IBack) {
+    if (!back) {
+        return;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "panel-back";
+    const icon = document.createElement("i");
+    icon.className = "fa fa-arrow-left";
+    icon.setAttribute("aria-hidden", "true");
+    button.appendChild(icon);
+    button.appendChild(document.createTextNode(" " + back.label));
+    button.addEventListener("click", back.go);
+    container.insertBefore(button, container.firstChild);
+}
+
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
     setPanelTitle(block.count === 1 ? block.start : `${block.start} to ${block.end}`, blockLabel(block));
     resetWhois();
     renderBlockDetails(block);
+    addBackButton(document.querySelector("#show .block-details"), nextBlockBack);
+    nextBlockBack = null;
 }
 
 function formatShare(share: number): string {
@@ -666,7 +693,8 @@ function showNetworkList(q: string, results: IASNSummary[]) {
         value.textContent = `AS${r.asn} · ${formatCount(r.count)}`;
         button.appendChild(name);
         button.appendChild(value);
-        button.addEventListener("click", () => showNetwork(r.asn));
+        button.addEventListener("click", () => showNetwork(r.asn,
+            { label: `All results for "${q}"`, go: () => showNetworkList(q, results) }));
         li.appendChild(button);
         ul.appendChild(li);
     }
@@ -674,7 +702,7 @@ function showNetworkList(q: string, results: IASNSummary[]) {
 }
 
 /** highlight every block of a network, and describe it in the panel */
-function showNetwork(asn: number) {
+function showNetwork(asn: number, back: IBack = null) {
     queryJson(`/search/asn/${asn}`, (net: IASNBlocks) => {
         clearSelection();
         clearHighlight();
@@ -692,6 +720,7 @@ function showNetwork(asn: number) {
         updateQueryParamIp("AS" + net.asn);
 
         const container = showPanelText(net.name);
+        addBackButton(container, back);
         const p = document.createElement("p");
         p.textContent = `AS${net.asn}`;
         detailSection(container, "Network (ASN)").appendChild(p);
@@ -720,7 +749,8 @@ function showNetwork(asn: number) {
             value.className = "value";
             value.textContent = formatCount(Math.pow(2, 32 - Number(prefix)));
             button.appendChild(value);
-            button.addEventListener("click", () => selectRange(ip, Number(prefix)));
+            button.addEventListener("click", () => selectRange(ip, Number(prefix),
+                { label: `Back to ${net.name}`, go: () => showNetwork(asn, back) }));
             li.appendChild(button);
             ul.appendChild(li);
         }
@@ -738,9 +768,10 @@ function showNetwork(asn: number) {
 }
 
 /** select a block given as address and prefix, and show it */
-function selectRange(ip: string, prefix: number) {
+function selectRange(ip: string, prefix: number, back: IBack = null) {
     queryJson(`/block/range/${ip}/${prefix}`, (block: IBlockInfo) => {
         clearSelection();
+        nextBlockBack = back;
         selectBlock(block);
         mymap.fitBounds(blockBounds(IPv4.newIPv4FromString(block.start), block.prefix),
             { padding: [60, 60], maxZoom: 16 });
@@ -773,6 +804,7 @@ export function addMarkerForIP ( searchString:string ) {
             .setContent(ip.toString())
             .openOn(mymap);*/
         showModal(ip);
+        updateQueryParamIp(ip.toString());
     } else if (nsReg.test(searchString)) {
         let ns = searchString;
         queryNS(ns, function (ipString) {
@@ -792,6 +824,7 @@ export function addMarkerForIP ( searchString:string ) {
                 .setContent(ip.toString())
                 .openOn(mymap);*/
             showModal(ip);
+            updateQueryParamIp(ip.toString());
         });
     } else if (searchString) {
         // a network: "AS15169" or part of its name
@@ -1012,9 +1045,12 @@ document.addEventListener("click", (e) => {
         action(el);
     }
 });
-document.addEventListener("change", (e) => {
+// search on Enter, even with the same text as before (e.g. to get the list of
+// results again): the "change" event only fires when the text changed
+document.addEventListener("keydown", (e: KeyboardEvent) => {
     const el = e.target as HTMLInputElement;
-    if (el && el.getAttribute && el.getAttribute("data-ui") === "search") {
+    if (e.key === "Enter" && el && el.getAttribute && el.getAttribute("data-ui") === "search") {
+        e.preventDefault();
         addMarkerForIP(el.value);
     }
 });
