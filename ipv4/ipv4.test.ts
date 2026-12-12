@@ -65,3 +65,52 @@ describe("Range2",function() {
         expect(iPv4Range.pIpEnd.toString()).to.equal('1.0.0.255');
     });
 });
+import { hilbertXYToIndex, hilbertIndexToXY, withCurve } from "./ipv4";
+
+describe("Hilbert curve", () => {
+    it("is a bijection between points and addresses", () => {
+        for (const d of [0, 1, 2, 3, 4, 255, 65535, 123456789, 2147483648, 4294967295]) {
+            const p = hilbertIndexToXY(d);
+            expect(hilbertXYToIndex(p.x, p.y)).to.equal(d);
+        }
+    });
+
+    it("moves to a neighbour cell at each step", () => {
+        let prev = hilbertIndexToXY(0);
+        for (let d = 1; d < 5000; d++) {
+            const p = hilbertIndexToXY(d);
+            expect(Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y)).to.equal(1);
+            prev = p;
+        }
+    });
+
+    it("maps every aligned square to consecutive addresses (tiles)", () => {
+        withCurve("hilbert", () => {
+            for (const z of [1, 2, 3, 5, 8]) {
+                const n = Math.pow(2, z);
+                const size = Math.pow(4, 16 - z);
+                const starts = new Set<number>();
+                for (let x = 0; x < n && x < 16; x++) {
+                    for (let y = 0; y < n && y < 16; y++) {
+                        const start = getIPFromXYZ(x, y, z).pVal;
+                        expect(start % size).to.equal(0);
+                        starts.add(start);
+                        // the cell's first and last addresses are inside it
+                        const shift = 16 - z;
+                        for (const ip of [start, start + size - 1]) {
+                            const p = IPv4.getPointFromVal(ip);
+                            expect(p.x >> shift).to.equal(x);
+                            expect(p.y >> shift).to.equal(y);
+                        }
+                    }
+                }
+                expect(starts.size).to.equal(Math.min(n, 16) * Math.min(n, 16));
+            }
+        });
+    });
+
+    it("keeps the Z-order curve by default", () => {
+        expect(getIPFromXYZ(1, 0, 1).pVal).to.equal(1073741824);
+        expect(withCurve("hilbert", () => getIPFromXYZ(0, 1, 1).pVal)).to.equal(1073741824);
+    });
+});

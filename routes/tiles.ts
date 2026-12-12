@@ -9,7 +9,7 @@ import path = require("path");
 import crypto = require("crypto");
 import { tileConstruct} from "../build-tiles/tilesvg";
 import { IDataIP, ip2lite } from "../ip2lite";
-import { IPv4, getIPFromXYZ } from "../ipv4/index";
+import { IPv4, getIPFromXYZ, withCurve } from "../ipv4/index";
 
 const router: express.Router = express.Router();
 
@@ -74,7 +74,7 @@ export function setTileVersion(version: string): void {
     tileVersion = version;
 }
 
-function sendTile(req: express.Request, res: express.Response) {
+function sendTile(req: express.Request, res: express.Response, hilbert: boolean = false) {
     const z: number = /^[0-9]{1,2}$/.test(req.params.z) ? Number(req.params.z) : -1;
     const max: number = Math.pow(2, z);
     const x: number = /^[0-9]{1,5}$/.test(req.params.x) ? Number(req.params.x) : -1;
@@ -89,11 +89,14 @@ function sendTile(req: express.Request, res: express.Response) {
         // old or missing version: the content may change
         res.set("Cache-Control", "public, max-age=300");
     }
-    res.send(buildTileSVG(x, y, z));
+    res.send(withCurve(hilbert ? "hilbert" : "z", () => buildTileSVG(x, y, z)));
 }
 
-router.get("/:z/:x/:y.svg", sendTile);
-router.get("/:z/:x/:y", sendTile);
+// Hilbert layout
+router.get("/hilbert/:z/:x/:y.svg", (req, res) => sendTile(req, res, true));
+// Z-order layout (the original one)
+router.get("/:z/:x/:y.svg", (req, res) => sendTile(req, res));
+router.get("/:z/:x/:y", (req, res) => sendTile(req, res));
 
 
 export default router;

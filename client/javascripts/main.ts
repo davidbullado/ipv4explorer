@@ -1,9 +1,21 @@
-import { IPv4 } from "../../ipv4/index";
+import { IPv4, Curve, setCurve } from "../../ipv4/index";
 import * as L from "leaflet";
 import {control, LatLngBounds} from "leaflet";
 import {IPv4Range} from "../../ipv4/ipv4";
 
 let mymap: L.Map = L.map("mapid").fitWorld();
+// layout of the map (Z-order or Hilbert curve), remembered by the browser
+const CURVE_KEY = "ipv4explorer.curve";
+function readCurve(): Curve {
+    try {
+        return window.localStorage.getItem(CURVE_KEY) === "hilbert" ? "hilbert" : "z";
+    } catch (e) {
+        return "z";
+    }
+}
+const curve: Curve = readCurve();
+setCurve(curve);
+
 const initialSelection: string = document.getElementById("ip").innerText.trim();
 const initialRange: IPv4Range = IPv4Range.newIPv4RangeFromString(initialSelection);
 const ipv4LookupUrl: string = document.getElementById("ipv4lookup").innerText.trim();
@@ -22,7 +34,7 @@ let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 
 
 // the version changes with the data: tiles can be cached until then
 const tileVersion: string = encodeURIComponent(document.getElementById("tileversion").textContent.trim());
-L.tileLayer("/tiles/{z}/{x}/{y}.svg?v=" + tileVersion, {
+L.tileLayer((curve === "hilbert" ? "/tiles/hilbert" : "/tiles") + "/{z}/{x}/{y}.svg?v=" + tileVersion, {
 	maxZoom: 16,
 	// required credit for the IP2Location LITE data (CC BY-SA 4.0)
 	attribution: 'Data: <a href="https://lite.ip2location.com" target="_blank" rel="noopener">IP2Location LITE</a>',
@@ -83,6 +95,23 @@ function castLPoint(p: IPoint): L.Point {
     return point;
 }
 
+/**
+ * Area of the aligned block start/prefix on the map: one square (even prefix)
+ * or two side by side (odd prefix), at the zoom where a tile is that big.
+ * Works with both layouts: the first address is not always top-left.
+ */
+function blockBounds(start: IPv4, prefix: number): L.LatLngBounds {
+    const zoom: number = Math.ceil(prefix / 2);
+    const size: number = Math.pow(2, 16 - zoom);
+    const end: IPv4 = new IPv4(start.pVal + Math.pow(2, 32 - prefix) - 1);
+    const cell = (ip: IPv4) => ({ x: Math.floor(ip.pPoint.x / size) * size, y: Math.floor(ip.pPoint.y / size) * size });
+    const a = cell(start);
+    const b = cell(end);
+    return new LatLngBounds(
+        getLatLng(mymap, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }, 0),
+        getLatLng(mymap, { x: Math.max(a.x, b.x) + size, y: Math.max(a.y, b.y) + size }, 0));
+}
+
 
 var popup: L.Popup = L.popup();
 var marker: L.Marker;
@@ -101,7 +130,7 @@ function onMapClick(e: any):void {
     clearSelection();
 
     // select the square drawn under the cursor (a single address at the deepest zoom)
-    queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}`, selectBlock);
+    queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}` + (curve === "hilbert" ? "?curve=hilbert" : ""), selectBlock);
 }
 
 function clearSelection() {
@@ -134,12 +163,7 @@ interface IBlockInfo {
 }
 
 function selectBlock(block: IBlockInfo) {
-    const start: IPv4 = IPv4.newIPv4FromString(block.start);
-    const end: IPv4 = IPv4.newIPv4FromString(block.end);
-    // from the top-left corner of the first address to the bottom-right corner of the last one
-    const bounds = new LatLngBounds(
-        getLatLng(mymap, castLPoint(start.pPoint), 0),
-        getLatLng(mymap, castLPoint(end.pPoint), 1));
+    const bounds = blockBounds(IPv4.newIPv4FromString(block.start), block.prefix);
     selection = L.rectangle(bounds, { color: "#ff7800", weight: 2, fillOpacity: 0.1 }).addTo(mymap);
     showModalBlock(block);
     updateQueryParamIp(blockLabel(block));
@@ -619,11 +643,7 @@ function showNetwork(asn: number) {
         clearHighlight();
         highlight = L.featureGroup();
         for (const [start, prefix] of net.blocks) {
-            const first = new IPv4(start);
-            const last = new IPv4(start + Math.pow(2, 32 - prefix) - 1);
-            const bounds = new LatLngBounds(
-                getLatLng(mymap, castLPoint(first.pPoint), 0),
-                getLatLng(mymap, castLPoint(last.pPoint), 1));
+            const bounds = blockBounds(new IPv4(start), prefix);
             // a stroke keeps the smallest blocks visible when zoomed out
             L.rectangle(bounds, { renderer: highlightRenderer, color: "#00337f", weight: 1.5,
                 fillColor: "#00d4ff", fillOpacity: 0.55, interactive: false }).addTo(highlight);
@@ -685,11 +705,8 @@ function selectRange(ip: string, prefix: number) {
     queryJson(`/block/range/${ip}/${prefix}`, (block: IBlockInfo) => {
         clearSelection();
         selectBlock(block);
-        const start = IPv4.newIPv4FromString(block.start);
-        const end = IPv4.newIPv4FromString(block.end);
-        mymap.fitBounds(new LatLngBounds(
-            getLatLng(mymap, castLPoint(start.pPoint), 0),
-            getLatLng(mymap, castLPoint(end.pPoint), 1)), { padding: [60, 60], maxZoom: 16 });
+        mymap.fitBounds(blockBounds(IPv4.newIPv4FromString(block.start), block.prefix),
+            { padding: [60, 60], maxZoom: 16 });
     });
 }
 
@@ -935,6 +952,19 @@ const clickActions: { [name: string]: (el: HTMLElement) => void } = {
     whoisExpandClick: () => whoisExpandClick(),
     whoisCopyClick: () => whoisCopyClick(),
     closePanel: () => { document.getElementById("show").className = "off"; },
+    // switch the layout: the page reloads, its URL keeps the selection
+    setCurve: (el) => {
+        const value: Curve = el.getAttribute("data-curve") === "hilbert" ? "hilbert" : "z";
+        if (value === curve) {
+            return;
+        }
+        try {
+            window.localStorage.setItem(CURVE_KEY, value);
+        } catch (e) {
+            return;  // storage blocked: the choice could not be kept
+        }
+        window.location.reload();
+    },
     closeNotice: (el) => { (el.parentNode as HTMLElement).hidden = true; },
 };
 document.addEventListener("click", (e) => {
@@ -949,4 +979,8 @@ document.addEventListener("change", (e) => {
     if (el && el.getAttribute && el.getAttribute("data-ui") === "search") {
         addMarkerForIP(el.value);
     }
+});
+
+document.querySelectorAll(".legend-layout button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.getAttribute("data-curve") === curve));
 });

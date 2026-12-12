@@ -2,7 +2,7 @@
  * GET information about a block of addresses.
  */
 import express = require("express");
-import { IPv4 } from "../ipv4/index";
+import { IPv4, withCurve } from "../ipv4/index";
 import { getBlockInfo, getDisplayedBlock } from "../build-tiles/blockInfo";
 
 const router: express.Router = express.Router();
@@ -37,7 +37,8 @@ router.get("/:x/:y/:z", (req: express.Request, res: express.Response) => {
     if (x === null || y === null || z === null) {
         return res.status(400).json({ error: "Expected /block/x/y/zoom with x, y in 0..65535 and zoom in 0..16" });
     }
-    const block = getDisplayedBlock(x, y, z);
+    // the block under a point depends on the layout of the map
+    const block = withCurve(req.query.curve === "hilbert" ? "hilbert" : "z", () => getDisplayedBlock(x, y, z));
     if (!block) {
         return res.status(404).json({ error: "No block here" });
     }

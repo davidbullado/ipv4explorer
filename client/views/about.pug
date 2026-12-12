@@ -17,7 +17,7 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
         li
           b Every square is a block of consecutive addresses.
           |  The whole map is the entire IPv4 space. Each square splits into four smaller ones
-          |  (top-left, top-right, bottom-left, bottom-right), and so on, down to one address per square.
+          |  (in an order that depends on the layout chosen in the legend), and so on, down to one address per square.
           |  Nearby addresses therefore stay close to each other on the map.
         li
           b Each zoom level divides the block size by four.
@@ -25,7 +25,7 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
           |  The legend shows the size of a tile at the current zoom.
         li
           b Inside a tile:
-          |  the first address is at the top-left, the last one at the bottom-right,
+          |  the first address is written at the top-left, the last one at the bottom-right,
           |  the registry in the middle. Below it you find the IANA designation (when zoomed out)
           |  or the countries and networks (ASNs) found in the block (when zoomed in).
         li
@@ -152,14 +152,23 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
           | If you browse over IPv6, your browser asks an IPv4-only address of this server for your IPv4 address,
           | to show where you are. Without IPv4 connectivity you are not on the map: IPv6 addresses have no place on it.
 
-      h2 Why not a Hilbert curve?
+      h2 Two layouts: Z-order and Hilbert
       p
-        | When this project started, Hilbert's work was not on the radar, so the map uses its own way
-        | of folding a line of numbers into a square. It is essentially a
-        |
-        a(href='https://en.wikipedia.org/wiki/Z-order_curve' target='_blank' rel='noopener') Z-order curve
-        | : simpler to compute, and the address of a tile can be read directly from its position.
-        | A switch between both layouts may come later.
+        | There are many ways to fold a line of numbers into a square. The legend lets you choose between two:
+      ul
+        li
+          a(href='https://en.wikipedia.org/wiki/Z-order_curve' target='_blank' rel='noopener') Z-order curve
+          |  (the original layout of this map): each square is split into four in reading order,
+          |  top-left, top-right, bottom-left, bottom-right. The first address of a block is always at its
+          |  top-left corner, so the address of a tile can be read from its position.
+        li
+          a(href='https://en.wikipedia.org/wiki/Hilbert_curve' target='_blank' rel='noopener') Hilbert curve
+          | : the quarters are visited in a U shape, turned so that the path never jumps.
+          |  Consecutive blocks always touch each other, which keeps ranges more compact on the map,
+          |  but the first address of a block can be at any of its corners.
+      p
+        | In both layouts every square is a block of consecutive addresses, and the tile labels
+        | show its first and last addresses.
 
       p.about-footer
         | Made by David Bullado.

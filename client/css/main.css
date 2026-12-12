@@ -262,6 +262,34 @@ a {
     color: #222;
 }
 
+.legend-layout {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    color: #555;
+}
+
+.legend-layout span {
+    margin-right: 4px;
+}
+
+.legend-layout button {
+    padding: 2px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+    color: #333;
+    cursor: pointer;
+}
+
+.legend-layout button[aria-pressed="true"] {
+    border-color: #0077b6;
+    background: #0077b6;
+    color: #fff;
+}
+
 .legend-about {
     margin-top: 8px;
     padding: 0;
