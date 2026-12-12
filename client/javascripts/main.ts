@@ -508,7 +508,9 @@ function resetWhois() {
     document.querySelector("#show .whois").textContent = "";
     setButton("#show .whois-toggle", "fa-address-book", "whois");
     setButton("#show .whois-expand", "fa-expand", "Enlarge");
+    setButton("#show .whois-copy", "fa-clipboard", "Copy");
     (document.querySelector("#show .whois-expand") as HTMLElement).hidden = true;
+    (document.querySelector("#show .whois-copy") as HTMLElement).hidden = true;
 }
 
 export function whoisClick() {
@@ -531,7 +533,39 @@ export function whoisClick() {
         whoisState = "loaded";
         box.textContent = record.trim() || "No whois record found.";
         (document.querySelector("#show .whois-expand") as HTMLElement).hidden = false;
+        (document.querySelector("#show .whois-copy") as HTMLElement).hidden = false;
     });
+}
+
+/** copy text to the clipboard, with a fallback where the Clipboard API is missing */
+function copyText(text: string): Promise<void> {
+    if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        ok ? resolve() : reject(new Error("copy failed"));
+    });
+}
+
+let copyFeedback: number = null;
+
+export function whoisCopyClick() {
+    const record: string = document.querySelector("#show .whois").textContent;
+    const feedback = (icon: string, label: string) => {
+        setButton("#show .whois-copy", icon, label);
+        window.clearTimeout(copyFeedback);
+        copyFeedback = window.setTimeout(() => setButton("#show .whois-copy", "fa-clipboard", "Copy"), 1500);
+    };
+    copyText(record).then(() => feedback("fa-check", "Copied"), () => feedback("fa-times", "Copy failed"));
 }
 
 export function whoisExpandClick() {
