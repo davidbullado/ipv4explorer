@@ -166,27 +166,12 @@ a {
     color: #00B7FF;
 }
 
-#footer {
-    position: fixed;
-    bottom: 0;
-    font-size: 75%;
-    color: #b9b9b9;
-    padding: 0;
-    z-index: 500;
-    box-sizing: border-box;
-    line-height: 3px;
-    width: 100%;
-    opacity: 0.5;
-}
+
 
 /* ------------------------------------------------------------------ */
 /* Legend                                                              */
 /* ------------------------------------------------------------------ */
 
-/* keep the bottom controls above the footer */
-.leaflet-bottom {
-    margin-bottom: 34px;
-}
 
 .legend {
     background: rgba(255, 255, 255, 0.95);
@@ -672,4 +657,26 @@ a {
 .locate-control a {
     font-size: 15px;
     color: #333;
+}
+
+/* GitHub link in the About header */
+.about-github {
+    margin-left: auto;
+    margin-right: 12px;
+    padding: 3px 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    color: #333;
+    font-size: 0.85rem;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.about-github:hover {
+    border-color: #0077b6;
+    color: #0077b6;
+}
+
+.about-github .fa {
+    font-size: 1.1em;
 }

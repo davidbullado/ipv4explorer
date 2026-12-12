@@ -2,6 +2,9 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
   div.about-panel
     div.about-header
       h1#about-title About IPv4 Explorer
+      a.about-github(href='https://github.com/davidbullado/ipv4explorer' target='_blank' rel='noopener' title='Source code on GitHub')
+        i.fa.fa-github(aria-hidden='true')
+        |  GitHub
       button.about-close(type='button' onclick='ui.closeAbout()' aria-label='Close') ×
     div.about-content
       p.lead
@@ -121,6 +124,11 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
           | .
         li WHOIS records are fetched live from the registries when you click the whois button.
       p All datasets are refreshed every day.
+      p
+        | This site or product includes IP2Location LITE data available from
+        |
+        a(href='https://lite.ip2location.com' target='_blank' rel='noopener') https://lite.ip2location.com
+        | .
 
       h2 Limitations
       ul
