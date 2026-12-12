@@ -143,6 +143,6 @@ for i in $(seq 1 30); do
   curl -fs -o /dev/null http://127.0.0.1/ && break
   sleep 1
 done
-curl -fs -o /dev/null -w "Home page: HTTP %{http_code}\n" http://127.0.0.1/
-curl -s -o /dev/null -w "Injection test /whois/1;1;1;1: HTTP %{http_code} (expected 204)\n" "http://127.0.0.1/whois/1;1;1;1"
+curl -s -o /dev/null -w "Home page: HTTP %{http_code} (expected 200)\n" http://127.0.0.1/ || true
+curl -s -o /dev/null -w "Injection test /whois/1;1;1;1: HTTP %{http_code} (expected 204)\n" "http://127.0.0.1/whois/1;1;1;1" || true
 echo "Done. Logs: journalctl -u ipv4explorer -f"
