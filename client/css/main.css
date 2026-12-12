@@ -722,8 +722,9 @@ a {
 
 .net-list button {
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
     width: 100%;
     padding: 3px 6px;
     border: 0;
@@ -739,14 +740,32 @@ a {
     background: #e2e9f7;
 }
 
-.net-list .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+/* long names wrap: the panel is narrow on phones */
+.block-details .net-list .name {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .net-list .value {
-    flex: none;
-    color: #555;
+    color: #666;
+    font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+}
+
+.panel-back {
+    display: block;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: #0077b6;
+    text-align: left;
+    cursor: pointer;
+}
+
+.panel-back:hover,
+.panel-back:focus-visible {
+    text-decoration: underline;
 }
