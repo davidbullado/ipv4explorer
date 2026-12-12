@@ -16,6 +16,16 @@ const IP_PART = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
 const FULL_REG = new RegExp("^" + IP_PART + "\\." + IP_PART + "\\." + IP_PART + "\\." + IP_PART + "(/[0-9]{1,2})?$");
 const NS_REG = /^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$/;
 const HOST_REG = /^[a-zA-Z0-9][a-zA-Z0-9.-]*$/;
+// servers the visitor can pick (?server=...); any other value means "automatic"
+export const WHOIS_SERVERS: string[] = [
+    "whois.arin.net", "whois.ripe.net", "whois.apnic.net", "whois.lacnic.net",
+    "whois.afrinic.net", "whois.iana.org", "whois.radb.net",
+];
+
+function chosenServer(req: express.Request): string {
+    const server = typeof req.query.server === "string" ? req.query.server : "";
+    return WHOIS_SERVERS.indexOf(server) >= 0 ? server : null;
+}
 
 router.get("/:ip", (req: express.Request, res: express.Response) => {
     let ip = req.params.ip.replace('_-_','/');
@@ -32,7 +42,7 @@ router.get("/:ip", (req: express.Request, res: express.Response) => {
         }
         // whois server of the registry managing this range (NRO delegations),
         // or of the IANA /8 table as fallback
-        let host: string = getRIRWhoisHost(getRIR(iprange[0].pVal, iprange[1].pVal));
+        let host: string = chosenServer(req) || getRIRWhoisHost(getRIR(iprange[0].pVal, iprange[1].pVal));
         if (!host) {
             const iWhois: IWhois[] = filterOnIpWhois(iprange[0], iprange[1]);
             host = iWhois.length > 0 ? iWhois[0].host : null;
@@ -44,6 +54,8 @@ router.get("/:ip", (req: express.Request, res: express.Response) => {
         }
         args.push(ip);
         execFile("whois", args, { timeout: 15000 }, function(error, stdout, stderr){
+            // the server that answered, shown above the record
+            res.set("X-Whois-Server", args[0] === "-h" ? args[1] : "default");
             res.type("text");
             res.send(stdout);
         });
@@ -58,7 +70,10 @@ router.get("/:ip", (req: express.Request, res: express.Response) => {
             if (err) {
                 return res.status(204).send();
             }
-            whois.lookup(data, function(err, data) {
+            const server = chosenServer(req);
+            const options = server ? { server } : {};
+            whois.lookup(data, options, function(err, data) {
+                res.set("X-Whois-Server", server || "default");
                 res.type("text");
                 res.send(data);
             });

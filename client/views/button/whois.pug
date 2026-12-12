@@ -1,6 +1,15 @@
 button.btn.whois-toggle(type='button' data-ui='whoisClick')
   i.fa.fa-address-book(aria-hidden='true')
   span.label  whois
+select.whois-server(aria-label='Whois server' title='Whois server to query')
+  option(value='') Auto (registry)
+  option(value='whois.arin.net') ARIN
+  option(value='whois.ripe.net') RIPE NCC
+  option(value='whois.apnic.net') APNIC
+  option(value='whois.lacnic.net') LACNIC
+  option(value='whois.afrinic.net') AFRINIC
+  option(value='whois.iana.org') IANA
+  option(value='whois.radb.net') RADb (routes)
 button.btn.whois-expand(type='button' data-ui='whoisExpandClick' title='Enlarge the whois record' hidden)
   i.fa.fa-expand(aria-hidden='true')
   span.label  Enlarge
