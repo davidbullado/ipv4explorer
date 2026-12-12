@@ -14,6 +14,8 @@ function isIPv4(s: string): boolean {
 
 // the server gives the visitor's address; over IPv6 it has no place on this map
 const visitorIPv6: string = !initialRange && initialSelection.indexOf(":") >= 0 ? initialSelection : null;
+// the page was opened with an address in its URL (@ip=...): not the visitor's
+const sharedAddress: boolean = /(^|[@&])ip=/.test(window.location.pathname.substring(1));
 let myip: IPv4 = initialRange ? initialRange.pIpStart
     : isIPv4(initialSelection) ? IPv4.newIPv4FromString(initialSelection) : new IPv4(0);
 let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 2;
@@ -81,6 +83,8 @@ function castLPoint(p: IPoint): L.Point {
 
 var popup: L.Popup = L.popup();
 var marker: L.Marker;
+// "You are here": kept when another block or address is selected
+var visitorMarker: L.Marker;
 var selection;
 
 function onMapClick(e: any):void {
@@ -259,18 +263,49 @@ window.onload = function () {
         const latlng: L.LatLng = getLatLng(mymap, castLPoint(initialRange.pIpStart.pPoint), 0.5);
         mymap.setView(latlng, initZoomLevel);
         queryJson(`/block/range/${initialRange.pIpStart}/${initialRange.pRange}`, selectBlock);
+    } else if (myip.toString() !== "0.0.0.0" && sharedAddress) {
+        // an address from a shared link: select it, it is not the visitor's
+        mymap.setView(getLatLng(mymap, castLPoint(myip.pPoint), 0.5), initZoomLevel);
+        showAddressDetails(myip);
     } else if (myip.toString() !== "0.0.0.0") {
         showVisitor(myip);
     } else if (visitorIPv6) {
-        findVisitorIPv4();
+        findVisitorIPv4(visitorIPv6);
     }
 }
 
-function showVisitor(ip: IPv4) {
+// the visitor's IPv4 address, once known
+let visitorIPv4: IPv4 = null;
+
+function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
+    visitorIPv4 = ip;
     const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
-    mymap.setView(latlng, initZoomLevel);
-    marker = L.marker(latlng).addTo(mymap);
-    marker.bindPopup("You are here.<br/>" + ip).openPopup();
+    mymap.setView(latlng, zoom);
+
+    // the address is a link: it selects that address and shows its details
+    const content = document.createElement("div");
+    content.appendChild(document.createTextNode("You are here."));
+    content.appendChild(document.createElement("br"));
+    const link = document.createElement("a");
+    link.href = "#";
+    link.className = "visitor-ip";
+    link.title = "Show the details of this address";
+    link.textContent = ip.toString();
+    link.addEventListener("click", (e: Event) => {
+        e.preventDefault();
+        showAddressDetails(ip);
+    });
+    content.appendChild(link);
+
+    visitorMarker && mymap.removeLayer(visitorMarker);
+    visitorMarker = L.marker(latlng).addTo(mymap);
+    visitorMarker.bindPopup(content).openPopup();
+}
+
+/** select a single address (its tile at the deepest zoom) and show its details */
+function showAddressDetails(ip: IPv4) {
+    clearSelection();
+    queryJson(`/block/range/${ip}/32`, selectBlock);
 }
 
 function showNotice(text: string) {
@@ -283,8 +318,8 @@ function showNotice(text: string) {
  * The visitor browses over IPv6: ask an IPv4-only address for their IPv4.
  * Without IPv4 connectivity (or lookup), explain why they are not on the map.
  */
-function findVisitorIPv4() {
-    const noIPv4 = () => showNotice(`You are browsing over IPv6 (${visitorIPv6}). `
+function findVisitorIPv4(ipv6: string, zoom: number = initZoomLevel) {
+    const noIPv4 = () => showNotice(`You are browsing over IPv6 (${ipv6}). `
         + "IPv6 addresses have no place on this IPv4 map.");
     if (!ipv4LookupUrl) {
         return noIPv4();
@@ -295,7 +330,7 @@ function findVisitorIPv4() {
     request.onload = () => {
         const ip = request.responseText.trim();
         if (request.status === 200 && isIPv4(ip)) {
-            showVisitor(IPv4.newIPv4FromString(ip));
+            showVisitor(IPv4.newIPv4FromString(ip), zoom);
         } else {
             noIPv4();
         }
@@ -305,17 +340,46 @@ function findVisitorIPv4() {
     request.send();
 }
 
+/** "You are here" button: find the visitor's address and show it on the map */
+export function locateVisitor() {
+    const zoom: number = Math.max(mymap.getZoom(), initZoomLevel);
+    document.getElementById("notice").hidden = true;
+    if (visitorIPv4) {
+        return showVisitor(visitorIPv4, zoom);
+    }
+    const request = new XMLHttpRequest();
+    request.open("GET", "/ip", true);
+    request.timeout = 5000;
+    request.onload = () => {
+        const ip = request.responseText.trim();
+        if (request.status === 200 && isIPv4(ip)) {
+            showVisitor(IPv4.newIPv4FromString(ip), zoom);
+        } else if (request.status === 200 && ip.indexOf(":") >= 0) {
+            findVisitorIPv4(ip, zoom);
+        } else {
+            showNotice("Your address could not be found.");
+        }
+    };
+    request.onerror = request.ontimeout = () => showNotice("Your address could not be found.");
+    request.send();
+}
 
+// what the panel shows ("a.b.c.d" or "a.b.c.d/n"), queried by the whois button
+let panelSubject: string = "";
+
+function setPanelTitle(title: string, subject: string) {
+    document.querySelector("#show ip").textContent = title;
+    panelSubject = subject;
+}
 
 function showModal (search:IPv4) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = search.toString();
-    document.querySelector("#show .range").textContent = '';
-    document.querySelector("#show .whois").textContent = "";
+    setPanelTitle(search.toString(), search.toString());
+    resetWhois();
     renderBlockDetails(null);
     // country and network of this address
     queryJson(`/block/range/${search}/32`, (block: IBlockInfo) => {
-        if (document.querySelector("#show ip").textContent === search.toString()) {
+        if (panelSubject === search.toString()) {
             renderBlockDetails(block);
         }
     });
@@ -323,10 +387,8 @@ function showModal (search:IPv4) {
 
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = blockLabel(block);
-    document.querySelector("#show .range").textContent = block.count === 1 ? "" :
-        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} addresses)`;
-    document.querySelector("#show .whois").textContent = "";
+    setPanelTitle(block.count === 1 ? block.start : `${block.start} to ${block.end}`, blockLabel(block));
+    resetWhois();
     renderBlockDetails(block);
 }
 
@@ -392,6 +454,15 @@ function renderBlockDetails(block: IBlockInfo) {
         }
     };
 
+    if (block.count > 1) {
+        const p = document.createElement("p");
+        p.textContent = block.cidr;
+        section("Range").appendChild(p);
+        const count = document.createElement("p");
+        count.textContent = block.count.toLocaleString("en-US");
+        section("Addresses").appendChild(count);
+    }
+
     if (block.registries && block.registries.length > 1) {
         shareList(section("Registries"), block.registries, block.registries.length, "");
     } else {
@@ -456,18 +527,85 @@ export function addMarkerForIP ( searchString:string ) {
     }
 }
 
-export function whoisClick (){
-    let whois: string = document.querySelector("#show .whois").textContent;
-    if (whois !== "") {
-        document.getElementById("show").className = "mini";
-        document.querySelector("#show .whois").textContent = "";
-    } else {
-        document.getElementById("show").className = "full";
-        let ip: string = document.querySelector("#show ip").textContent;
-        query(ip, function (whois) {
-            document.querySelector("#show .whois").textContent = whois;
-        });
+// whois record shown under the details of the selection
+let whoisState: "none" | "loading" | "loaded" = "none";
+
+function setButton(selector: string, icon: string, label: string) {
+    const button: HTMLElement = document.querySelector(selector);
+    button.querySelector(".fa").className = "fa " + icon;
+    button.querySelector(".label").textContent = " " + label;
+}
+
+function resetWhois() {
+    whoisState = "none";
+    document.querySelector("#show .whois").textContent = "";
+    setButton("#show .whois-toggle", "fa-address-book", "whois");
+    setButton("#show .whois-expand", "fa-expand", "Enlarge");
+    setButton("#show .whois-copy", "fa-clipboard", "Copy");
+    (document.querySelector("#show .whois-expand") as HTMLElement).hidden = true;
+    (document.querySelector("#show .whois-copy") as HTMLElement).hidden = true;
+}
+
+export function whoisClick() {
+    const show: HTMLElement = document.getElementById("show");
+    if (whoisState !== "none") {
+        // hide the record, back to the normal size
+        show.className = "mini";
+        resetWhois();
+        return;
     }
+    const box: HTMLElement = document.querySelector("#show .whois");
+    const subject: string = panelSubject;
+    whoisState = "loading";
+    box.textContent = "Loading the whois record...";
+    setButton("#show .whois-toggle", "fa-address-book", "Hide whois");
+    query(subject, (record: string) => {
+        if (panelSubject !== subject || whoisState !== "loading") {
+            return;  // another selection, or hidden meanwhile
+        }
+        whoisState = "loaded";
+        box.textContent = record.trim() || "No whois record found.";
+        (document.querySelector("#show .whois-expand") as HTMLElement).hidden = false;
+        (document.querySelector("#show .whois-copy") as HTMLElement).hidden = false;
+    });
+}
+
+/** copy text to the clipboard, with a fallback where the Clipboard API is missing */
+function copyText(text: string): Promise<void> {
+    if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        ok ? resolve() : reject(new Error("copy failed"));
+    });
+}
+
+let copyFeedback: number = null;
+
+export function whoisCopyClick() {
+    const record: string = document.querySelector("#show .whois").textContent;
+    const feedback = (icon: string, label: string) => {
+        setButton("#show .whois-copy", icon, label);
+        window.clearTimeout(copyFeedback);
+        copyFeedback = window.setTimeout(() => setButton("#show .whois-copy", "fa-clipboard", "Copy"), 1500);
+    };
+    copyText(record).then(() => feedback("fa-check", "Copied"), () => feedback("fa-times", "Copy failed"));
+}
+
+export function whoisExpandClick() {
+    const show: HTMLElement = document.getElementById("show");
+    const enlarge: boolean = show.className !== "full";
+    show.className = enlarge ? "full" : "mini";
+    setButton("#show .whois-expand", enlarge ? "fa-compress" : "fa-expand", enlarge ? "Reduce" : "Enlarge");
 }
 
 // ---------------------------------------------------------------------------
@@ -526,6 +664,25 @@ const AboutControl = L.Control.extend({
     }
 });
 new AboutControl({ position: "topleft" }).addTo(mymap);
+
+const LocateControl = L.Control.extend({
+    onAdd: function () {
+        const container: HTMLElement = L.DomUtil.create("div", "leaflet-bar locate-control");
+        const button: HTMLAnchorElement = L.DomUtil.create("a", "", container) as HTMLAnchorElement;
+        button.href = "#";
+        button.title = "Show where you are";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "Show where you are");
+        button.innerHTML = '<i class="fa fa-crosshairs" aria-hidden="true"></i>';
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.on(button, "click", (e: Event) => {
+            L.DomEvent.preventDefault(e);
+            locateVisitor();
+        });
+        return container;
+    }
+});
+new LocateControl({ position: "topleft" }).addTo(mymap);
 
 export function openAbout() {
     focusBeforeAbout = document.activeElement as HTMLElement;

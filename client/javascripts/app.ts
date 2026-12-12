@@ -4,5 +4,5 @@ require('../css/main.css');
 require("./main");
 
 export {addMarkerForIP} from "./main";
-export {whoisClick} from "./main";
-export {openAbout, closeAbout} from "./main";
+export {whoisClick, whoisExpandClick, whoisCopyClick} from "./main";
+export {openAbout, closeAbout, locateVisitor} from "./main";
