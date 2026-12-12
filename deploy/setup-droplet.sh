@@ -111,11 +111,30 @@ systemctl enable ipv4explorer.service
 systemctl restart ipv4explorer.service
 
 echo "==> nginx"
-cat > /etc/nginx/sites-available/ipv4explorer <<'EOF'
+# HTTPS for Cloudflare "Full (strict)": put a Cloudflare Origin Certificate in
+# /etc/ssl/cloudflare/origin.pem and its key in /etc/ssl/cloudflare/origin.key
+CERT=/etc/ssl/cloudflare/origin.pem
+KEY=/etc/ssl/cloudflare/origin.key
+TLS_CONF=""
+if [ -s "$CERT" ] && [ -s "$KEY" ]; then
+  echo "Origin certificate found: enabling HTTPS"
+  chmod 600 "$KEY"
+  TLS_CONF="    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    ssl_certificate $CERT;
+    ssl_certificate_key $KEY;
+    ssl_protocols TLSv1.2 TLSv1.3;"
+else
+  echo "No origin certificate in $CERT: HTTP only (Cloudflare SSL mode must be Flexible)"
+fi
+cat > /etc/nginx/sites-available/ipv4explorer <<EOF
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
+$TLS_CONF
     server_name _;
+EOF
+cat >> /etc/nginx/sites-available/ipv4explorer <<'EOF'
 
     location / {
         proxy_pass http://127.0.0.1:3000;
