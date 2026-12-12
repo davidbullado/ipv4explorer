@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # one pull request for all minor and patch updates
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # 2.16 is ESM only, the app is CommonJS
+      - dependency-name: whois
+        versions: [">=2.16.0"]
+      # d3 v3+ is ESM only
+      - dependency-name: d3-array
+        update-types: [version-update:semver-major]
+      - dependency-name: d3-dsv
+        update-types: [version-update:semver-major]
+      # chai 5 is ESM only
+      - dependency-name: chai
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
