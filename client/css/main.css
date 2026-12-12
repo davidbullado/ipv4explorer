@@ -591,3 +591,79 @@ a {
 .whois:empty {
     display: none;
 }
+
+/* ------------------------------------------------------------------ */
+/* Details panel styled like the legend                                */
+/* ------------------------------------------------------------------ */
+
+#show {
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #222;
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+
+.toolbar {
+    min-height: 0;
+    font-size: 0.95rem;
+}
+
+.toolbar ip {
+    margin: 0;
+}
+
+.toolbar button.close {
+    padding: 0 2px;
+    font-size: 1.2rem;
+    line-height: 1;
+    color: #777;
+}
+
+.toolbar button.close:hover {
+    color: #0077b6;
+}
+
+.block-details {
+    font-size: inherit;
+}
+
+.content {
+    border-radius: 6px;
+}
+
+/* buttons: light, rounded, with the legend's accent color on hover */
+.menu .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #f7f7f7;
+    color: #333;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.menu .btn:hover {
+    border-color: #0077b6;
+    color: #0077b6;
+}
+
+.menu .btn .fa {
+    font-size: 0.9em;
+}
+
+#show .info {
+    font-size: inherit;
+}
+
+/* opaque: the panel often covers the legend on phones */
+#show {
+    background: #fff;
+}
