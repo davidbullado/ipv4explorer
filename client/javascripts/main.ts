@@ -141,6 +141,40 @@ function selectBlock(block: IBlockInfo) {
     selection = L.rectangle(bounds, { color: "#ff7800", weight: 2, fillOpacity: 0.1 }).addTo(mymap);
     showModalBlock(block);
     updateQueryParamIp(blockLabel(block));
+    // once the panel is laid out, move the map if the panel hides the selection
+    window.requestAnimationFrame(() => keepVisibleAbovePanel(bounds));
+}
+
+/**
+ * The details panel sits at the bottom of the screen: when it covers the
+ * selected block, pan the map up so that the block shows above the panel
+ * (its top stays visible when it is taller than the room left).
+ */
+function keepVisibleAbovePanel(bounds: L.LatLngBounds) {
+    const panel: HTMLElement = document.getElementById("show");
+    if (panel.className === "off") {
+        return;
+    }
+    const p = panel.getBoundingClientRect();
+    const map = mymap.getContainer().getBoundingClientRect();
+    const topLeft: L.Point = mymap.latLngToContainerPoint(bounds.getNorthWest());
+    const bottomRight: L.Point = mymap.latLngToContainerPoint(bounds.getSouthEast());
+    const block = {
+        left: map.left + topLeft.x, right: map.left + bottomRight.x,
+        top: map.top + topLeft.y, bottom: map.top + bottomRight.y,
+    };
+    const overlaps = block.right > p.left && block.left < p.right && block.bottom > p.top && block.top < p.bottom;
+    if (!overlaps) {
+        return;
+    }
+    const margin = 16;
+    const minTop = map.top + 60;  // below the search bar
+    // move the block's bottom just above the panel, without pushing its top under the search bar
+    let dy = block.bottom - (p.top - margin);
+    dy = Math.min(dy, block.top - minTop);
+    if (dy > 0) {
+        mymap.panBy([0, dy]);
+    }
 }
 
 /** "a.b.c.d/n" for a block, just "a.b.c.d" for a single address */
