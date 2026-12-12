@@ -11,19 +11,19 @@ function getColorFromWhois ({whois, designation}) {
     case 'IANA':
       fillRect="#f0f0f0";
       break;
-    case 'ASIA':
+    case 'APNIC':
       fillRect="#EC3232";
       break;
-    case 'EUROPE':
+    case 'RIPE':
       fillRect="#6320EE";
       break;
-    case 'AFRICA':
+    case 'AFRINIC':
       fillRect="#31B793";
       break;
-    case 'NORTH AMERICA':
+    case 'ARIN':
       fillRect="#FF9F1C";
       break;
-    case 'LATIN AMERICA':
+    case 'LACNIC':
       fillRect="#FFFCF2";
       break;
     default:
@@ -160,25 +160,7 @@ export function getXYTile (point) {
   }*/
   // list all Regional Internet Registries where my ip belong
   const resWhois = filterOnIpWhois(ipTile, ipTile.getLastIPMask(point.z * 2));
-  let whois: string = resWhois[0].whois;
-
-  switch (whois) {
-    case 'APNIC':
-      whois="ASIA";
-      break;
-    case 'RIPE':
-      whois="EUROPE";
-      break;
-    case 'AFRINIC':
-      whois="AFRICA";
-      break;
-    case "ARIN":
-      whois="NORTH AMERICA";
-      break;
-    case 'LACNIC':
-      whois="LATIN AMERICA";
-      break;
-  }
+  const whois: string = resWhois[0].whois;
 
   let res= {x: point.x, y: point.y, z: point.z, desc: null, asn: null, whois: whois, date: null, ip: strIP, ipEnd: ipTile.getLastIPMask(point.z * 2).pString, svg:null};
   

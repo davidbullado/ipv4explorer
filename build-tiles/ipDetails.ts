@@ -67,6 +67,10 @@ function aggregateASNRangeByLabel(myRange: IDataIPASN[]) {
     myRange.forEach((r) => {
         asns.set(r.ASNName, r.ASNName);
     });
+    // "-" means "no ASN": do not count it when real ASNs are present
+    if (asns.size > 1) {
+        asns.delete("-");
+    }
     return asns;
 }
 
@@ -85,8 +89,8 @@ export function getASNs(ipValue: number, zoom: number): string {
     } else {
         // get the asn
         const arrASN = Array.from(m.keys());
-        // concat them into csv with a trailing ... if more than 2 asn.
-        res = arrASN.slice(0, 1).join(", ") + (m.size > 2 ? ", +" + (m.size-1) +" ASNs ..." : "");
+        // first asn, then how many others
+        res = (arrASN[0] || "") + (m.size > 1 ? ", +" + (m.size - 1) + (m.size > 2 ? " ASNs" : " ASN") : "");
     }
 
     return res;
