@@ -6,6 +6,7 @@ import { execFile } from 'child_process';
 import {IPv4} from "../ipv4";
 import {filterOnIpWhois} from "../build-tiles/ipDetails";
 import {IWhois} from "../ip2lite/ip2lite";
+import { getRIR, getRIRWhoisHost } from "../ip2lite/rir";
 
 const router: express.Router = express.Router();
 
@@ -19,18 +20,22 @@ router.get("/:ip", (req: express.Request, res: express.Response) => {
     let ip = req.params.ip.replace('_-_','/');
 
     if (FULL_REG.test(ip)) {
-        let iWhois: IWhois[];
         let iprange = IPv4.newIPv4FromRange(ip);
-        if (iprange.length == 2) {
-            iWhois = filterOnIpWhois(iprange[0], iprange[1]);
-        } else {
-            let myip = IPv4.newIPv4FromString(ip);
-            iWhois = filterOnIpWhois(myip, myip);
+        if (iprange.length != 2) {
+            const myip = IPv4.newIPv4FromString(ip);
+            iprange = [myip, myip];
+        }
+        // whois server of the registry managing this range (NRO delegations),
+        // or of the IANA /8 table as fallback
+        let host: string = getRIRWhoisHost(getRIR(iprange[0].pVal, iprange[1].pVal));
+        if (!host) {
+            const iWhois: IWhois[] = filterOnIpWhois(iprange[0], iprange[1]);
+            host = iWhois.length > 0 ? iWhois[0].host : null;
         }
         // execFile: no shell, arguments are passed as-is (no command injection)
         const args: string[] = [];
-        if (iWhois.length > 0 && HOST_REG.test(iWhois[0].host)) {
-            args.push("-h", iWhois[0].host);
+        if (host && HOST_REG.test(host)) {
+            args.push("-h", host);
         }
         args.push(ip);
         execFile("whois", args, { timeout: 15000 }, function(error, stdout, stderr){

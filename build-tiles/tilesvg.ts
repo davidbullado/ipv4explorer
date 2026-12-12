@@ -1,5 +1,6 @@
 import { IPv4, getIPFromXYZ } from "../ipv4/index";
 import {getCountriesRange, getCountries, getASNs, filterOnIpWhois} from "./ipDetails";
+import { getRIR } from "../ip2lite/rir";
 
 function getColorFromWhois ({whois, designation}) {
   if (!designation || designation === ""){
@@ -160,7 +161,9 @@ export function getXYTile (point) {
   }*/
   // list all Regional Internet Registries where my ip belong
   const resWhois = filterOnIpWhois(ipTile, ipTile.getLastIPMask(point.z * 2));
-  const whois: string = resWhois[0].whois;
+  // registry from the NRO delegations (follows transfers), IANA /8 table as fallback
+  const rir: string = getRIR(ipTile.pVal, ipTile.getLastIPMask(point.z * 2).pVal);
+  const whois: string = rir !== null ? rir : resWhois[0].whois;
 
   let res= {x: point.x, y: point.y, z: point.z, desc: null, asn: null, whois: whois, date: null, ip: strIP, ipEnd: ipTile.getLastIPMask(point.z * 2).pString, svg:null};
   

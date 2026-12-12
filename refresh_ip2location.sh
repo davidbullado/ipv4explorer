@@ -38,3 +38,15 @@ if needs_refresh "$FILE"; then
 else
   echo "$FILE is less than 2 days old, skipping"
 fi
+
+# Registry of each IPv4 range (follows transfers between RIRs), ipv4 lines only
+FILE=nro-ipv4.txt
+if needs_refresh "$FILE"; then
+  echo "Downloading NRO delegated stats"
+  wget -q -O nro-delegated-stats.tmp https://ftp.ripe.net/pub/stats/ripencc/nro-stats/latest/nro-delegated-stats
+  awk -F'|' '$3 == "ipv4"' nro-delegated-stats.tmp > "$FILE.tmp"
+  rm -f nro-delegated-stats.tmp
+  mv "$FILE.tmp" "$FILE"
+else
+  echo "$FILE is less than 2 days old, skipping"
+fi
