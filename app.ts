@@ -76,7 +76,7 @@ http2
 
 app.set('port', process.env.PORT || 3000);
 
-var server = app.listen(app.get('port'), '0.0.0.0', null, function () {
+var server = app.listen(app.get('port'), process.env.HOST || '0.0.0.0', null, function () {
     const { port } = server.address() as AddressInfo;
     debug('Express server listening on port ' + port);
     console.log('Express server listening on port ' + port);
