@@ -622,6 +622,11 @@ function tileConstructSVG (coord, z_level, zinit) {
   let designationBloc = customBloc(designation, 25, "middle", 156, 128, 15, 13, textcolor)
   let asnBloc = asn && asn.length ? customBloc(asn, 35, "middle", 190, 128, 15, 10, textcolor) : "";
 
+  // a single-address tile: the last address is the first one, show it once
+  const lastIP = currentTile.ip === currentTile.ipEnd ? "" : `<text text-anchor="end" x="240" y="240" font-size="19" fill="${textcolor}">
+    ${currentTile.ipEnd}
+  </text>`;
+
   currentTile.svg = `
 
   ${join}
@@ -639,9 +644,7 @@ function tileConstructSVG (coord, z_level, zinit) {
   <!--text text-anchor="end" x="240" y="240" font-size="16" fill="${textcolor}">
     ${date}
   </text-->
-  <text text-anchor="end" x="240" y="240" font-size="19" fill="${textcolor}">
-    ${currentTile.ipEnd}
-  </text>
+  ${lastIP}
   ${rectJoin}
   ${stroke}
   

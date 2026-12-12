@@ -84,16 +84,8 @@ function onMapClick(e: any):void {
 
     clearSelection();
 
-    if (mymap.getZoom() >= mymap.getMaxZoom()) {
-        // deepest zoom: one square is one address
-        const myip: IPv4 = IPv4.newIPv4FromPoint(mypoint);
-        marker = L.marker(e.latlng).addTo(mymap);
-        showModal(myip);
-        updateQueryParamIp(myip.toString());
-    } else {
-        // select the square drawn under the cursor
-        queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}`, selectBlock);
-    }
+    // select the square drawn under the cursor (a single address at the deepest zoom)
+    queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}`, selectBlock);
 }
 
 function clearSelection() {
@@ -133,7 +125,12 @@ function selectBlock(block: IBlockInfo) {
         getLatLng(mymap, castLPoint(end.pPoint), 1));
     selection = L.rectangle(bounds, { color: "#ff7800", weight: 2, fillOpacity: 0.1 }).addTo(mymap);
     showModalBlock(block);
-    updateQueryParamIp(block.cidr);
+    updateQueryParamIp(blockLabel(block));
+}
+
+/** "a.b.c.d/n" for a block, just "a.b.c.d" for a single address */
+function blockLabel(block: IBlockInfo): string {
+    return block.count === 1 ? block.start : block.cidr;
 }
 
 function getQueryParams(): URLSearchParams {
@@ -278,9 +275,9 @@ function showModal (search:IPv4) {
 
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = block.cidr;
-    document.querySelector("#show .range").textContent =
-        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} ${block.count === 1 ? "address" : "addresses"})`;
+    document.querySelector("#show ip").textContent = blockLabel(block);
+    document.querySelector("#show .range").textContent = block.count === 1 ? "" :
+        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} addresses)`;
     document.querySelector("#show .whois").textContent = "";
     renderBlockDetails(block);
 }
