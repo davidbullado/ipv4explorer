@@ -1,5 +1,4 @@
 /*global http*/
-import request = require('sync-request');
 import d3 = require("d3-dsv");
 import fs = require("fs");
 import { tileConstruct } from "./tilesvg";

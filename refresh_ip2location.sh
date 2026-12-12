@@ -16,7 +16,7 @@ echo "This script is executed from: $PWD"
 if [ -z "$IP2LOCATION_TOKEN" ]; then
    echo "You must create a .env file and set IP2LOCATION_TOKEN" && exit 1
 else
-   echo "Successfuly load ip2location token: $IP2LOCATION_TOKEN"
+   echo "Successfuly loaded ip2location token"
 fi
 
 FILE=db1lite.zip
@@ -24,7 +24,7 @@ if [ `find $FILE -type f -mtime +2 -print` ];
 then
   echo "Le fichier $FILE a été modifié il y a plus de 2 jours."
   rm $FILE
-  wget -O $FILE "http://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=DB1LITE"
+  wget -O $FILE "https://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=DB1LITE"
   [ -f $FILE ] && unzip -o $FILE
 else
   echo "Le fichier $FILE a été modifié il y a moins de 2 jours."
@@ -35,7 +35,7 @@ if [ `find $FILE -type f -mtime +2 -print` ];
 then
   echo "Le fichier $FILE a été modifié il y a plus de 2 jours."
   rm $FILE
-  wget -O $FILE "http://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=DBASNLITE"
+  wget -O $FILE "https://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=DBASNLITE"
   [ -f $FILE ] && unzip -o $FILE
 else
   echo "Le fichier $FILE a été modifié il y a moins de 2 jours."

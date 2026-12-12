@@ -1,4 +1,3 @@
-import http2 = require('spdy');
 import debug = require("debug");
 import express = require("express");
 import path = require("path");
