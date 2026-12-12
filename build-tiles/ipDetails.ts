@@ -39,26 +39,30 @@ function aggregateCountryRangeByLabel(myRange: IDataIP[]) {
     return countries;
 }
 
-export function getCountries(ipValue: number, zoom: number) {
-    let res: string ;
-    let ipEnd: IPv4;
-
+/**
+ * Countries of a block: a label (full name for one country, codes otherwise)
+ * and the ISO code when the block is in a single known country.
+ */
+export function getCountriesInfo(ipValue: number, zoom: number): { desc: string, code: string } {
     // get last ip of the block given zoom
-    ipEnd = (new IPv4(ipValue)).getLastIPMask(zoom * 2);
+    const ipEnd: IPv4 = (new IPv4(ipValue)).getLastIPMask(zoom * 2);
 
     const m = aggregateCountryRangeByLabel(getCountriesRange(ipValue, ipEnd.pVal));
 
     if ( m.size === 1 ) {
         // get the full country name
-        res = m.values().next().value;
-    } else {
-        // get the country codes
-        const arrCountryCode = Array.from(m.keys());
-        // concat them into csv with a trailing ... if more than 4 countries.
-        res = arrCountryCode.slice(0, 4).join(", ") + (m.size > 4 ? ", " + arrCountryCode[4] + ", ..." : "");
+        const code: string = m.keys().next().value;
+        return { desc: m.values().next().value, code: code === "-" ? null : code };
     }
+    // get the country codes
+    const arrCountryCode = Array.from(m.keys());
+    // concat them into csv with a trailing ... if more than 4 countries.
+    const desc = arrCountryCode.slice(0, 4).join(", ") + (m.size > 4 ? ", " + arrCountryCode[4] + ", ..." : "");
+    return { desc, code: null };
+}
 
-    return res;
+export function getCountries(ipValue: number, zoom: number): string {
+    return getCountriesInfo(ipValue, zoom).desc;
 }
 
 function aggregateASNRangeByLabel(myRange: IDataIPASN[]) {

@@ -43,6 +43,7 @@ function buildTileSVG (x: number, y: number, z: number) {
     }
     ]]>
   </style>
+  ${tile.defs || ""}
   </defs>
   ${tile.svg}
 </svg>
