@@ -75,6 +75,10 @@ var selection;
 function onMapClick(e: any):void {
     
     const mypoint: L.Point = getAbsolutePoint(mymap, e.latlng);
+    // click in the black area around the map: no address there
+    if (mypoint.x < 0 || mypoint.y < 0 || mypoint.x > 0xFFFF || mypoint.y > 0xFFFF) {
+        return;
+    }
     const myip: IPv4 = IPv4.newIPv4FromPoint(mypoint);
 
     document.getElementById("show").className = "off";
@@ -302,3 +306,83 @@ export function whoisClick (){
         });
     }
 }
+
+// ---------------------------------------------------------------------------
+// Legend and "About" panel
+// ---------------------------------------------------------------------------
+
+const legendElement: HTMLElement = document.getElementById("legend");
+const aboutElement: HTMLElement = document.getElementById("about");
+let focusBeforeAbout: HTMLElement = null;
+
+function setLegendCollapsed(collapsed: boolean) {
+    legendElement.classList.toggle("collapsed", collapsed);
+    legendElement.querySelector(".legend-toggle").setAttribute("aria-expanded", String(!collapsed));
+}
+
+function updateLegendZoom() {
+    const prefix: number = Math.min(mymap.getZoom() * 2, 32);
+    const count: number = Math.pow(2, 32 - prefix);
+    document.getElementById("legend-prefix").textContent = "/" + prefix;
+    document.getElementById("legend-count").textContent =
+        "(" + count.toLocaleString("en-US") + (count === 1 ? " address)" : " addresses)");
+}
+
+const LegendControl = L.Control.extend({
+    onAdd: function () {
+        L.DomEvent.disableClickPropagation(legendElement);
+        L.DomEvent.disableScrollPropagation(legendElement);
+        return legendElement;
+    }
+});
+new LegendControl({ position: "bottomright" }).addTo(mymap);
+
+legendElement.querySelector(".legend-toggle").addEventListener("click", () => {
+    setLegendCollapsed(!legendElement.classList.contains("collapsed"));
+});
+// small screens: keep the map visible, the legend opens on demand
+setLegendCollapsed(window.matchMedia("(max-width: 600px)").matches);
+updateLegendZoom();
+mymap.on("zoomend", updateLegendZoom);
+
+const AboutControl = L.Control.extend({
+    onAdd: function () {
+        const container: HTMLElement = L.DomUtil.create("div", "leaflet-bar about-control");
+        const button: HTMLAnchorElement = L.DomUtil.create("a", "", container) as HTMLAnchorElement;
+        button.href = "#about";
+        button.title = "About this map";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "About this map");
+        button.innerHTML = '<i class="fa fa-info" aria-hidden="true"></i>';
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.on(button, "click", (e: Event) => {
+            L.DomEvent.preventDefault(e);
+            openAbout();
+        });
+        return container;
+    }
+});
+new AboutControl({ position: "topleft" }).addTo(mymap);
+
+export function openAbout() {
+    focusBeforeAbout = document.activeElement as HTMLElement;
+    aboutElement.hidden = false;
+    (aboutElement.querySelector(".about-close") as HTMLElement).focus();
+}
+
+export function closeAbout() {
+    aboutElement.hidden = true;
+    focusBeforeAbout && focusBeforeAbout.focus();
+}
+
+// close on Escape or on a click outside the panel
+document.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !aboutElement.hidden) {
+        closeAbout();
+    }
+});
+aboutElement.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === aboutElement) {
+        closeAbout();
+    }
+});

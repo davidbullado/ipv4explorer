@@ -17,7 +17,6 @@ a {
 
 #mapid {
 	background-color: black;
-	position: static !important;
 }
 
 .hidden {
@@ -160,4 +159,259 @@ a {
     line-height: 3px;
     width: 100%;
     opacity: 0.5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Legend                                                              */
+/* ------------------------------------------------------------------ */
+
+/* keep the bottom controls above the footer */
+.leaflet-bottom {
+    margin-bottom: 34px;
+}
+
+.legend {
+    background: rgba(255, 255, 255, 0.95);
+    color: #222;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    font-size: 0.8rem;
+    line-height: 1.3;
+    width: 250px;
+    max-width: calc(100vw - 32px);
+    overflow: hidden;
+}
+
+.legend-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    font: inherit;
+    font-weight: bold;
+    color: inherit;
+    cursor: pointer;
+}
+
+.legend-toggle .fa {
+    transition: transform 0.2s;
+}
+
+.legend.collapsed .legend-toggle .fa {
+    transform: rotate(-90deg);
+}
+
+.legend.collapsed .legend-body {
+    display: none;
+}
+
+.legend-body {
+    padding: 0 12px 10px;
+}
+
+.legend-title {
+    margin: 0 0 6px;
+    color: #555;
+}
+
+.legend-rir {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.legend-rir li {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 3px 0;
+}
+
+.legend-rir b {
+    min-width: 62px;
+}
+
+.legend-rir .region {
+    color: #666;
+    font-size: 0.72rem;
+}
+
+.swatch {
+    flex: none;
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 0, 0, 0.3);
+    align-self: center;
+}
+
+.legend-note,
+.legend-zoom {
+    margin: 8px 0 0;
+    color: #555;
+}
+
+.legend-zoom b {
+    color: #222;
+}
+
+.legend-about {
+    margin-top: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: #0077b6;
+    cursor: pointer;
+}
+
+.legend-about:hover {
+    text-decoration: underline;
+}
+
+/* "About" button under the zoom buttons */
+.about-control a {
+    font-size: 15px;
+    color: #333;
+}
+
+/* ------------------------------------------------------------------ */
+/* About panel                                                         */
+/* ------------------------------------------------------------------ */
+
+.about {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.6);
+    box-sizing: border-box;
+}
+
+.about[hidden] {
+    display: none;
+}
+
+.about-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 720px;
+    max-height: 100%;
+    background: #fff;
+    color: #222;
+    border-radius: 12px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+
+.about-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.about-header h1 {
+    margin: 0;
+    font-size: 1.3rem;
+}
+
+.about-close {
+    border: none;
+    background: none;
+    font-size: 1.8rem;
+    line-height: 1;
+    color: #777;
+    cursor: pointer;
+}
+
+.about-close:hover {
+    color: #0077b6;
+}
+
+.about-content {
+    overflow-y: auto;
+    padding: 4px 20px 20px;
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
+.about-content .lead {
+    font-size: 1.05rem;
+}
+
+.about-content h2 {
+    margin: 24px 0 8px;
+    font-size: 1.05rem;
+}
+
+.about-content ul {
+    padding-left: 20px;
+}
+
+.about-content li {
+    margin: 6px 0;
+}
+
+.about-content dt {
+    margin-top: 12px;
+    font-weight: bold;
+}
+
+.about-content dd {
+    margin: 2px 0 0;
+}
+
+.about-content code {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.9em;
+    background: #f2f2f2;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.about-content a {
+    color: #0077b6;
+}
+
+.about-footer {
+    margin-top: 24px;
+    color: #777;
+    font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+    .about {
+        padding: 0;
+    }
+    .about-panel {
+        max-height: 100%;
+        height: 100%;
+        border-radius: 0;
+    }
+    .about-content {
+        font-size: 0.9rem;
+    }
+}
+
+/* "#show" sets display:flex, which beat ".off": the closed panel stayed in the
+   page below the map and made it scrollable */
+#show.off {
+    display: none;
+}
+
+/* small screens: leave room for the zoom buttons */
+@media (max-width: 600px) {
+    #search input {
+        width: calc(100vw - 120px);
+    }
 }
