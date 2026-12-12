@@ -14,6 +14,8 @@ function isIPv4(s: string): boolean {
 
 // the server gives the visitor's address; over IPv6 it has no place on this map
 const visitorIPv6: string = !initialRange && initialSelection.indexOf(":") >= 0 ? initialSelection : null;
+// the page was opened with an address in its URL (@ip=...): not the visitor's
+const sharedAddress: boolean = /(^|[@&])ip=/.test(window.location.pathname.substring(1));
 let myip: IPv4 = initialRange ? initialRange.pIpStart
     : isIPv4(initialSelection) ? IPv4.newIPv4FromString(initialSelection) : new IPv4(0);
 let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 2;
@@ -261,16 +263,24 @@ window.onload = function () {
         const latlng: L.LatLng = getLatLng(mymap, castLPoint(initialRange.pIpStart.pPoint), 0.5);
         mymap.setView(latlng, initZoomLevel);
         queryJson(`/block/range/${initialRange.pIpStart}/${initialRange.pRange}`, selectBlock);
+    } else if (myip.toString() !== "0.0.0.0" && sharedAddress) {
+        // an address from a shared link: select it, it is not the visitor's
+        mymap.setView(getLatLng(mymap, castLPoint(myip.pPoint), 0.5), initZoomLevel);
+        showAddressDetails(myip);
     } else if (myip.toString() !== "0.0.0.0") {
         showVisitor(myip);
     } else if (visitorIPv6) {
-        findVisitorIPv4();
+        findVisitorIPv4(visitorIPv6);
     }
 }
 
-function showVisitor(ip: IPv4) {
+// the visitor's IPv4 address, once known
+let visitorIPv4: IPv4 = null;
+
+function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
+    visitorIPv4 = ip;
     const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
-    mymap.setView(latlng, initZoomLevel);
+    mymap.setView(latlng, zoom);
 
     // the address is a link: it selects that address and shows its details
     const content = document.createElement("div");
@@ -287,6 +297,7 @@ function showVisitor(ip: IPv4) {
     });
     content.appendChild(link);
 
+    visitorMarker && mymap.removeLayer(visitorMarker);
     visitorMarker = L.marker(latlng).addTo(mymap);
     visitorMarker.bindPopup(content).openPopup();
 }
@@ -307,8 +318,8 @@ function showNotice(text: string) {
  * The visitor browses over IPv6: ask an IPv4-only address for their IPv4.
  * Without IPv4 connectivity (or lookup), explain why they are not on the map.
  */
-function findVisitorIPv4() {
-    const noIPv4 = () => showNotice(`You are browsing over IPv6 (${visitorIPv6}). `
+function findVisitorIPv4(ipv6: string, zoom: number = initZoomLevel) {
+    const noIPv4 = () => showNotice(`You are browsing over IPv6 (${ipv6}). `
         + "IPv6 addresses have no place on this IPv4 map.");
     if (!ipv4LookupUrl) {
         return noIPv4();
@@ -319,7 +330,7 @@ function findVisitorIPv4() {
     request.onload = () => {
         const ip = request.responseText.trim();
         if (request.status === 200 && isIPv4(ip)) {
-            showVisitor(IPv4.newIPv4FromString(ip));
+            showVisitor(IPv4.newIPv4FromString(ip), zoom);
         } else {
             noIPv4();
         }
@@ -329,7 +340,29 @@ function findVisitorIPv4() {
     request.send();
 }
 
-
+/** "You are here" button: find the visitor's address and show it on the map */
+export function locateVisitor() {
+    const zoom: number = Math.max(mymap.getZoom(), initZoomLevel);
+    document.getElementById("notice").hidden = true;
+    if (visitorIPv4) {
+        return showVisitor(visitorIPv4, zoom);
+    }
+    const request = new XMLHttpRequest();
+    request.open("GET", "/ip", true);
+    request.timeout = 5000;
+    request.onload = () => {
+        const ip = request.responseText.trim();
+        if (request.status === 200 && isIPv4(ip)) {
+            showVisitor(IPv4.newIPv4FromString(ip), zoom);
+        } else if (request.status === 200 && ip.indexOf(":") >= 0) {
+            findVisitorIPv4(ip, zoom);
+        } else {
+            showNotice("Your address could not be found.");
+        }
+    };
+    request.onerror = request.ontimeout = () => showNotice("Your address could not be found.");
+    request.send();
+}
 
 // what the panel shows ("a.b.c.d" or "a.b.c.d/n"), queried by the whois button
 let panelSubject: string = "";
@@ -631,6 +664,25 @@ const AboutControl = L.Control.extend({
     }
 });
 new AboutControl({ position: "topleft" }).addTo(mymap);
+
+const LocateControl = L.Control.extend({
+    onAdd: function () {
+        const container: HTMLElement = L.DomUtil.create("div", "leaflet-bar locate-control");
+        const button: HTMLAnchorElement = L.DomUtil.create("a", "", container) as HTMLAnchorElement;
+        button.href = "#";
+        button.title = "Show where you are";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "Show where you are");
+        button.innerHTML = '<i class="fa fa-crosshairs" aria-hidden="true"></i>';
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.on(button, "click", (e: Event) => {
+            L.DomEvent.preventDefault(e);
+            locateVisitor();
+        });
+        return container;
+    }
+});
+new LocateControl({ position: "topleft" }).addTo(mymap);
 
 export function openAbout() {
     focusBeforeAbout = document.activeElement as HTMLElement;

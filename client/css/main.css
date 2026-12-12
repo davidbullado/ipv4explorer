@@ -667,3 +667,9 @@ a {
 #show {
     background: #fff;
 }
+
+/* "You are here" button under the info button */
+.locate-control a {
+    font-size: 15px;
+    color: #333;
+}

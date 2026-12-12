@@ -47,9 +47,9 @@ router.get('/@ip=:ip&zoom=:zoom', (req: express.Request, res: express.Response) 
 });
 
 router.get('/ip', (req: express.Request, res: express.Response) => {
-    // thanks https://www.hacksparrow.com/node-js-get-ip-address.html
-    console.log(JSON.stringify(req.headers));
-    res.send(myIp(req));
+    // the visitor's address (IPv4 or IPv6), used by the "You are here" button
+    res.set('Cache-Control', 'no-store');
+    res.type('text').send(myIp(req));
 });
 
 export default router;
