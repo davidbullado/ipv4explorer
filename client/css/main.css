@@ -262,6 +262,34 @@ a {
     color: #222;
 }
 
+.legend-layout {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    color: #555;
+}
+
+.legend-layout span {
+    margin-right: 4px;
+}
+
+.legend-layout button {
+    padding: 2px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+    color: #333;
+    cursor: pointer;
+}
+
+.legend-layout button[aria-pressed="true"] {
+    border-color: #0077b6;
+    background: #0077b6;
+    color: #fff;
+}
+
 .legend-about {
     margin-top: 8px;
     padding: 0;
@@ -563,6 +591,7 @@ a {
     margin-top: 4px;
 }
 
+.menu[hidden],
 .menu .btn[hidden] {
     display: none;
 }
@@ -679,4 +708,45 @@ a {
 
 .about-github .fa {
     font-size: 1.1em;
+}
+
+/* ------------------------------------------------------------------ */
+/* Network search results                                              */
+/* ------------------------------------------------------------------ */
+
+.block-details .net-list li {
+    display: block;
+    padding: 0;
+    background: none;
+}
+
+.net-list button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: #f2f2f2;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.net-list button:hover,
+.net-list button:focus-visible {
+    background: #e2e9f7;
+}
+
+.net-list .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.net-list .value {
+    flex: none;
+    color: #555;
+    font-variant-numeric: tabular-nums;
 }

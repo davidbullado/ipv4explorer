@@ -4,6 +4,8 @@ import express = require('express');
 
 import fs = require("fs");
 import { loadRIR } from "./rir";
+import { recordDataDates } from "./dataInfo";
+import { buildASNIndex } from "./asnIndex";
 
 export interface IDataIP {
     ipRangeStart: IPv4;
@@ -14,6 +16,7 @@ export interface IDataIP {
 export interface IDataIPASN {
     ipRangeStart: IPv4;
     ipRangeEnd: IPv4;
+    ASN: string;
     ASNName: string;
 }
 export interface IWhois {
@@ -97,6 +100,7 @@ export function loadData() {
         let ipRes: IDataIPASN = {
                 ipRangeStart: new IPv4(Number(row[0])),
                 ipRangeEnd: new IPv4(Number(row[1])),
+                ASN: row[3],
                 ASNName: row[4]
             }
         return ipRes;
@@ -104,6 +108,8 @@ export function loadData() {
     // Index by end ip.
     ip2lite.ipArrayASN.forEach(function (item) { ip2lite.ipArrayASNIdx.push(item.ipRangeEnd.pVal) });
     console.log("Parse csv ip asn ok: "+ip2lite.ipArrayASNIdx.length);
+    buildASNIndex(ip2lite.ipArrayASN.map((r) => ({
+        start: r.ipRangeStart.pVal, end: r.ipRangeEnd.pVal, asn: r.ASN, name: r.ASNName })));
 
 
     console.log("Load: ipv4-address-space.csv");
@@ -113,6 +119,7 @@ export function loadData() {
     console.log("csvParse: ok");
 
     loadRIR("./nro-ipv4.txt");
+    recordDataDates();
 
 }
 

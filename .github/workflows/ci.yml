@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [master, production]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Check shell scripts
+        run: for f in refresh_ip2location.sh deploy/*.sh; do bash -n "$f"; done
+      - name: Known vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high

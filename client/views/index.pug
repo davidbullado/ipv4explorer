@@ -2,15 +2,16 @@ extends layout
 
 block content
   div#search
-    input(type='text' onchange='ui.addMarkerForIP(this.value)' placeholder="Search any IP or domain name")
+    input(type='text' data-ui='search' placeholder="IP, block, domain or network" title="e.g. 8.8.8.8, 1.1.0.0/16, google.com, AS15169 or Google" aria-label="Search")
   div.hidden
     div#ip=myip
     div#zoomlevel=zoomlevel
     div#ipv4lookup=ipv4Lookup
+    div#tileversion=tileVersion
   div#mapid
   div#notice(role='status' hidden)
     span.notice-text
-    button.notice-close(type='button' aria-label='Close' onclick='this.parentNode.hidden = true') ×
+    button.notice-close(type='button' aria-label='Close' data-ui='closeNotice') ×
   include toolbar.pug
   include legend.pug
   include about.pug

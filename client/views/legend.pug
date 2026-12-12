@@ -36,6 +36,10 @@ div#legend.legend
       b#legend-prefix /8
       |
       span#legend-count (16,777,216 addresses)
-    button.legend-about(type='button' onclick='ui.openAbout()')
+    div.legend-layout(role='group' aria-label='Layout of the map')
+      span Layout
+      button(type='button' data-ui='setCurve' data-curve='z' title='Z-order curve: the first address of a block is at its top-left corner') Z-order
+      button(type='button' data-ui='setCurve' data-curve='hilbert' title='Hilbert curve: consecutive blocks always touch each other') Hilbert
+    button.legend-about(type='button' data-ui='openAbout')
       i.fa.fa-info-circle(aria-hidden='true')
       |  How to read this map
