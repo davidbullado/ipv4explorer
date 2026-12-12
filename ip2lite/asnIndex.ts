@@ -35,8 +35,34 @@ export interface IASNBlocks extends IASNSummary {
     largest: string[];
 }
 
+/** networks sharing a name (e.g. the 167 ASNs of the US Department of Defense) */
+export interface IASNGroup {
+    name: string;
+    /** their numbers, largest network first */
+    asns: number[];
+    count: number;
+    ranges: number;
+}
+
+export interface INameBlocks {
+    name: string;
+    /** each network of this name, largest first */
+    networks: { asn: number, count: number }[];
+    count: number;
+    ranges: number;
+    blocks: [number, number][];
+    truncated: boolean;
+    largest: string[];
+}
+
 let index = new Map<number, IASNEntry>();
 let entries: IASNEntry[] = [];
+// lower-case name -> its networks, largest first
+let byName = new Map<string, IASNEntry[]>();
+
+function nameKey(name: string): string {
+    return name.trim().toLowerCase();
+}
 
 export function buildASNIndex(rows: Iterable<IASNRow>): void {
     index = new Map();
@@ -60,35 +86,53 @@ export function buildASNIndex(rows: Iterable<IASNRow>): void {
     }
     // largest networks first in search results
     entries = Array.from(index.values()).sort((a, b) => b.count - a.count);
+    byName = new Map();
+    for (const e of entries) {
+        const key = nameKey(e.name);
+        const list = byName.get(key);
+        if (list) {
+            list.push(e);
+        } else {
+            byName.set(key, [e]);
+        }
+    }
 }
 
 function summary(e: IASNEntry): IASNSummary {
     return { asn: e.asn, name: e.name, count: e.count, ranges: e.ranges.length / 2 };
 }
 
-/** "15169", "AS15169" or part of a name ("google"), largest networks first */
-export function searchASN(query: string, limit: number = 20): IASNSummary[] {
+function group(list: IASNEntry[]): IASNGroup {
+    return {
+        name: list[0].name,
+        asns: list.map((e) => e.asn),
+        count: list.reduce((sum, e) => sum + e.count, 0),
+        ranges: list.reduce((sum, e) => sum + e.ranges.length / 2, 0),
+    };
+}
+
+/**
+ * "15169", "AS15169" or part of a name ("google"). Networks with the same name
+ * are grouped; the largest groups (in addresses) come first.
+ */
+export function searchASN(query: string, limit: number = 20): IASNGroup[] {
     const q = (query || "").trim();
     const num = /^(?:AS)?\s*([0-9]{1,10})$/i.exec(q);
     if (num) {
         const e = index.get(Number(num[1]));
-        return e ? [summary(e)] : [];
+        return e ? [group([e])] : [];
     }
     const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 0);
     if (words.length === 0 || q.length < 2) {
         return [];
     }
-    const found: IASNSummary[] = [];
-    for (const e of entries) {
-        const name = e.name.toLowerCase();
-        if (words.every((w) => name.indexOf(w) >= 0)) {
-            found.push(summary(e));
-            if (found.length >= limit) {
-                break;
-            }
+    const found: IASNGroup[] = [];
+    byName.forEach((list, key) => {
+        if (words.every((w) => key.indexOf(w) >= 0)) {
+            found.push(group(list));
         }
-    }
-    return found;
+    });
+    return found.sort((a, b) => b.count - a.count).slice(0, limit);
 }
 
 function toIP(n: number): string {
@@ -112,15 +156,12 @@ export function rangeToCidrs(start: number, end: number): [number, number][] {
     return blocks;
 }
 
-export function getASNBlocks(asn: number, max: number = 20000): IASNBlocks {
-    const e = index.get(asn);
-    if (!e) {
-        return null;
-    }
+/** CIDR blocks of flat sorted ranges, at most max of them */
+function toBlocks(ranges: number[], max: number): { blocks: [number, number][], truncated: boolean, largest: string[] } {
     const blocks: [number, number][] = [];
     let truncated = false;
-    for (let i = 0; i < e.ranges.length; i += 2) {
-        for (const b of rangeToCidrs(e.ranges[i], e.ranges[i + 1])) {
+    for (let i = 0; i < ranges.length; i += 2) {
+        for (const b of rangeToCidrs(ranges[i], ranges[i + 1])) {
             if (blocks.length >= max) {
                 truncated = true;
                 break;
@@ -135,5 +176,45 @@ export function getASNBlocks(asn: number, max: number = 20000): IASNBlocks {
         .sort((a, b) => a[1] - b[1] || a[0] - b[0])
         .slice(0, 8)
         .map((b) => toIP(b[0]) + "/" + b[1]);
-    return Object.assign(summary(e), { blocks, truncated, largest });
+    return { blocks, truncated, largest };
+}
+
+/** every network with this exact name (case does not matter), merged */
+export function getNameBlocks(name: string, max: number = 20000): INameBlocks {
+    const list = byName.get(nameKey(name || ""));
+    if (!list) {
+        return null;
+    }
+    // all their ranges, in address order, contiguous ones merged
+    const pairs: [number, number][] = [];
+    for (const e of list) {
+        for (let i = 0; i < e.ranges.length; i += 2) {
+            pairs.push([e.ranges[i], e.ranges[i + 1]]);
+        }
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const ranges: number[] = [];
+    for (const [start, end] of pairs) {
+        const n = ranges.length;
+        if (n > 0 && ranges[n - 1] + 1 >= start) {
+            ranges[n - 1] = Math.max(ranges[n - 1], end);
+        } else {
+            ranges.push(start, end);
+        }
+    }
+    const g = group(list);
+    return Object.assign({
+        name: g.name,
+        networks: list.map((e) => ({ asn: e.asn, count: e.count })),
+        count: g.count,
+        ranges: ranges.length / 2,
+    }, toBlocks(ranges, max));
+}
+
+export function getASNBlocks(asn: number, max: number = 20000): IASNBlocks {
+    const e = index.get(asn);
+    if (!e) {
+        return null;
+    }
+    return Object.assign(summary(e), toBlocks(e.ranges, max));
 }

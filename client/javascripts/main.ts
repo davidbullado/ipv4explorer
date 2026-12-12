@@ -353,6 +353,9 @@ window.onload = function () {
     if (/^AS[0-9]{1,10}$/i.test(initialSelection)) {
         // a network from a shared link (@ip=AS15169): highlight its blocks
         showNetwork(Number(initialSelection.slice(2)));
+    } else if (/^name:/.test(initialSelection)) {
+        // every network with a name, from a shared link (@ip=name:...)
+        showNetworkName(initialSelection.slice(5).replace(/\+/g, " "));
     } else if (initialRange) {
         // a block in the URL: show and select it
         const latlng: L.LatLng = getLatLng(mymap, castLPoint(initialRange.pIpStart.pPoint), 0.5);
@@ -629,14 +632,73 @@ interface IASNBlocks extends IASNSummary {
     largest: string[];
 }
 
+/** networks sharing a name, as returned by the search */
+interface IASNGroup {
+    name: string;
+    asns: number[];
+    count: number;
+    ranges: number;
+}
+
+interface INameBlocks {
+    name: string;
+    networks: { asn: number, count: number }[];
+    count: number;
+    ranges: number;
+    blocks: [number, number][];
+    truncated: boolean;
+    largest: string[];
+}
+
 // blocks of the network found by the search, drawn on a canvas (thousands of them)
 let highlight: L.FeatureGroup = null;
+let highlightBlocks_: [number, number][] = [];
 const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
+// a block drawn smaller than this (in pixels) is shown as a dot
+const MIN_BLOCK_PX: number = 6;
 
 function clearHighlight() {
     highlight && mymap.removeLayer(highlight);
     highlight = null;
+    highlightBlocks_ = [];
+    // the map gets its colors back
+    mymap.getContainer().classList.remove("highlighting");
 }
+
+/**
+ * Draw the highlighted blocks for the current zoom: the map is dimmed (CSS),
+ * the blocks are bright with a white border, and blocks too small to see are
+ * drawn as dots. Returns the area covering all the blocks.
+ */
+function drawHighlight(): L.LatLngBounds {
+    highlight && mymap.removeLayer(highlight);
+    highlight = L.featureGroup();
+    let all: L.LatLngBounds = null;
+    const zoom: number = mymap.getZoom();
+    for (const [start, prefix] of highlightBlocks_) {
+        const bounds = blockBounds(new IPv4(start), prefix);
+        all = all ? all.extend(bounds) : L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+        // side of the block on screen: a tile (256 px) is a block of prefix 2 * zoom
+        const px: number = 256 * Math.pow(2, zoom - Math.ceil(prefix / 2));
+        if (px < MIN_BLOCK_PX) {
+            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#ffffff",
+                weight: 1, fillColor: "#00e5ff", fillOpacity: 1, interactive: false }).addTo(highlight);
+        } else {
+            L.rectangle(bounds, { renderer: highlightRenderer, color: "#ffffff", weight: 2,
+                fillColor: "#00e5ff", fillOpacity: 0.7, interactive: false }).addTo(highlight);
+        }
+    }
+    highlight.addTo(mymap);
+    mymap.getContainer().classList.add("highlighting");
+    return all;
+}
+
+// dots and rectangles depend on the zoom
+mymap.on("zoomend", () => {
+    if (highlight && highlightBlocks_.length) {
+        drawHighlight();
+    }
+});
 
 /** the panel shows a network or a list of networks: no whois buttons */
 function showPanelText(title: string) {
@@ -665,105 +727,138 @@ function formatCount(n: number): string {
 
 /** search networks by number ("AS15169") or name ("google") */
 function searchNetworks(q: string) {
-    queryJson(`/search/asn?q=${encodeURIComponent(q)}`, (resp: { results: IASNSummary[] }) => {
+    queryJson(`/search/asn?q=${encodeURIComponent(q)}`, (resp: { results: IASNGroup[] }) => {
         const results = resp.results;
         if (!results.length) {
             showNotice(`No IP address, domain or network matches "${q}".`);
         } else if (results.length === 1) {
-            showNetwork(results[0].asn);
+            openGroup(results[0], null);
         } else {
             showNetworkList(q, results);
         }
     });
 }
 
-function showNetworkList(q: string, results: IASNSummary[]) {
+/** one network, or every network sharing a name */
+function openGroup(g: IASNGroup, back: IBack) {
+    if (g.asns.length === 1) {
+        showNetwork(g.asns[0], back);
+    } else {
+        showNetworkName(g.name, back);
+    }
+}
+
+function listButton(name: string, value: string, onClick: () => void): HTMLLIElement {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const n = document.createElement("span");
+    n.className = "name";
+    n.textContent = name;
+    const v = document.createElement("span");
+    v.className = "value";
+    v.textContent = value;
+    button.appendChild(n);
+    button.appendChild(v);
+    button.addEventListener("click", onClick);
+    li.appendChild(button);
+    return li;
+}
+
+function showNetworkList(q: string, results: IASNGroup[]) {
     const container = showPanelText(`Networks matching "${q}"`);
     const ul = document.createElement("ul");
     ul.className = "net-list";
-    for (const r of results) {
-        const li = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        const name = document.createElement("span");
-        name.className = "name";
-        name.textContent = r.name;
-        const value = document.createElement("span");
-        value.className = "value";
-        value.textContent = `AS${r.asn} · ${formatCount(r.count)}`;
-        button.appendChild(name);
-        button.appendChild(value);
-        button.addEventListener("click", () => showNetwork(r.asn,
-            { label: `All results for "${q}"`, go: () => showNetworkList(q, results) }));
-        li.appendChild(button);
-        ul.appendChild(li);
+    const back: IBack = { label: `All results for "${q}"`, go: () => showNetworkList(q, results) };
+    for (const g of results) {
+        const which = g.asns.length === 1 ? `AS${g.asns[0]}` : `${g.asns.length} networks`;
+        ul.appendChild(listButton(g.name, `${which} · ${formatCount(g.count)}`, () => openGroup(g, back)));
     }
-    detailSection(container, results.length >= 20 ? "Largest 20 networks" : `${results.length} networks`).appendChild(ul);
+    detailSection(container, results.length >= 20 ? "Largest 20 results" : `${results.length} results`).appendChild(ul);
+}
+
+/** highlight the blocks, fit the map to them, unless the view is kept */
+function highlightBlocks(blocks: [number, number][]) {
+    clearSelection();
+    clearHighlight();
+    highlightBlocks_ = blocks;
+    const area = drawHighlight();
+    if (area && !keepView) {
+        mymap.fitBounds(area, { padding: [40, 40], maxZoom: 14 });
+    }
+}
+
+/** addresses, largest blocks and "Remove the highlight", common to both panels */
+function renderHighlightDetails(container: HTMLElement, info: { count: number, ranges: number, blocks: [number, number][],
+                                truncated: boolean, largest: string[] }, blockBack: IBack) {
+    const count = document.createElement("p");
+    count.textContent = `${formatCount(info.count)} in ${info.ranges.toLocaleString("en-US")} `
+        + (info.ranges === 1 ? "range" : "ranges");
+    const addresses = detailSection(container, "Addresses");
+    addresses.appendChild(count);
+    if (info.truncated) {
+        const more = document.createElement("p");
+        more.className = "more";
+        more.textContent = `Only the first ${info.blocks.length.toLocaleString("en-US")} blocks are drawn.`;
+        addresses.appendChild(more);
+    }
+    const ul = document.createElement("ul");
+    ul.className = "net-list net-list-compact";
+    for (const cidr of info.largest) {
+        const [ip, prefix] = cidr.split("/");
+        ul.appendChild(listButton(cidr, formatCount(Math.pow(2, 32 - Number(prefix))),
+            () => selectRange(ip, Number(prefix), blockBack)));
+    }
+    detailSection(container, info.largest.length > 1 ? "Largest blocks" : "Block").appendChild(ul);
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "btn";
+    clear.textContent = "Remove the highlight";
+    clear.addEventListener("click", () => {
+        clearHighlight();
+        document.getElementById("show").className = "off";
+    });
+    container.appendChild(clear);
 }
 
 /** highlight every block of a network, and describe it in the panel */
 function showNetwork(asn: number, back: IBack = null) {
     queryJson(`/search/asn/${asn}`, (net: IASNBlocks) => {
-        clearSelection();
-        clearHighlight();
-        highlight = L.featureGroup();
-        for (const [start, prefix] of net.blocks) {
-            const bounds = blockBounds(new IPv4(start), prefix);
-            // a stroke keeps the smallest blocks visible when zoomed out
-            L.rectangle(bounds, { renderer: highlightRenderer, color: "#00337f", weight: 1.5,
-                fillColor: "#00d4ff", fillOpacity: 0.55, interactive: false }).addTo(highlight);
-        }
-        highlight.addTo(mymap);
-        if (net.blocks.length && !keepView) {
-            mymap.fitBounds(highlight.getBounds(), { padding: [40, 40], maxZoom: 14 });
-        }
+        highlightBlocks(net.blocks);
         updateQueryParamIp("AS" + net.asn);
-
         const container = showPanelText(net.name);
         addBackButton(container, back);
         const p = document.createElement("p");
         p.textContent = `AS${net.asn}`;
         detailSection(container, "Network (ASN)").appendChild(p);
-        const count = document.createElement("p");
-        count.textContent = `${formatCount(net.count)} in ${net.ranges.toLocaleString("en-US")} `
-            + (net.ranges === 1 ? "range" : "ranges");
-        detailSection(container, "Addresses").appendChild(count);
-        if (net.truncated) {
+        renderHighlightDetails(container, net, { label: `Back to ${net.name}`, go: () => showNetwork(asn, back) });
+    });
+}
+
+/** highlight the blocks of every network with this name (e.g. 167 for the US DoD) */
+function showNetworkName(name: string, back: IBack = null) {
+    queryJson(`/search/name?n=${encodeURIComponent(name)}`, (net: INameBlocks) => {
+        highlightBlocks(net.blocks);
+        updateQueryParamIp("name:" + net.name);
+        const container = showPanelText(net.name);
+        addBackButton(container, back);
+        const self: IBack = { label: `Back to ${net.name}`, go: () => showNetworkName(name, back) };
+        // each network: clicking one highlights it alone
+        const ul = document.createElement("ul");
+        ul.className = "net-list net-list-compact";
+        const shown = net.networks.slice(0, 10);
+        for (const n of shown) {
+            ul.appendChild(listButton(`AS${n.asn}`, formatCount(n.count), () => showNetwork(n.asn, self)));
+        }
+        const section = detailSection(container, `${net.networks.length} networks (ASN)`);
+        section.appendChild(ul);
+        if (net.networks.length > shown.length) {
             const more = document.createElement("p");
             more.className = "more";
-            more.textContent = `Only the first ${net.blocks.length.toLocaleString("en-US")} blocks are drawn.`;
-            container.lastElementChild.appendChild(more);
+            more.textContent = `+ ${net.networks.length - shown.length} smaller networks, all highlighted`;
+            section.appendChild(more);
         }
-        const ul = document.createElement("ul");
-        ul.className = "net-list";
-        for (const cidr of net.largest) {
-            const li = document.createElement("li");
-            const button = document.createElement("button");
-            button.type = "button";
-            const name = document.createElement("span");
-            name.className = "name";
-            name.textContent = cidr;
-            button.appendChild(name);
-            const [ip, prefix] = cidr.split("/");
-            const value = document.createElement("span");
-            value.className = "value";
-            value.textContent = formatCount(Math.pow(2, 32 - Number(prefix)));
-            button.appendChild(value);
-            button.addEventListener("click", () => selectRange(ip, Number(prefix),
-                { label: `Back to ${net.name}`, go: () => showNetwork(asn, back) }));
-            li.appendChild(button);
-            ul.appendChild(li);
-        }
-        detailSection(container, net.largest.length > 1 ? "Largest blocks" : "Block").appendChild(ul);
-        const clear = document.createElement("button");
-        clear.type = "button";
-        clear.className = "btn";
-        clear.textContent = "Remove the highlight";
-        clear.addEventListener("click", () => {
-            clearHighlight();
-            document.getElementById("show").className = "off";
-        });
-        container.appendChild(clear);
+        renderHighlightDetails(container, net, self);
     });
 }
 
