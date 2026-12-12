@@ -73,7 +73,8 @@ sudo -u "$APP_USER" -H npm run build
 
 echo "==> Data"
 # The token is only readable by root: pass it to the refresh script as the app user.
-sudo -u "$APP_USER" env IP2LOCATION_TOKEN="$(conf IP2LOCATION_TOKEN)" ./refresh_ip2location.sh
+sudo -u "$APP_USER" env IP2LOCATION_TOKEN="$(conf IP2LOCATION_TOKEN)" ./refresh_ip2location.sh \
+  || echo "WARNING: some data could not be refreshed (see above), the site keeps its current data"
 
 echo "==> systemd units"
 cat > /etc/systemd/system/ipv4explorer.service <<EOF
