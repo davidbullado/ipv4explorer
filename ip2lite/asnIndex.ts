@@ -13,7 +13,8 @@ interface IASNEntry {
     asn: number;
     name: string;
     count: number;
-    ranges: [number, number][];
+    /** start, end, start, end...: one flat array, far fewer objects in memory */
+    ranges: number[];
 }
 
 export interface IASNSummary {
@@ -37,7 +38,7 @@ export interface IASNBlocks extends IASNSummary {
 let index = new Map<number, IASNEntry>();
 let entries: IASNEntry[] = [];
 
-export function buildASNIndex(rows: IASNRow[]): void {
+export function buildASNIndex(rows: Iterable<IASNRow>): void {
     index = new Map();
     for (const row of rows) {
         if (!/^[0-9]{1,10}$/.test(row.asn)) {
@@ -50,11 +51,11 @@ export function buildASNIndex(rows: IASNRow[]): void {
             index.set(asn, entry);
         }
         entry.count += row.end - row.start + 1;
-        const last = entry.ranges[entry.ranges.length - 1];
-        if (last && last[1] + 1 === row.start) {
-            last[1] = row.end;  // contiguous: merge
+        const n = entry.ranges.length;
+        if (n > 0 && entry.ranges[n - 1] + 1 === row.start) {
+            entry.ranges[n - 1] = row.end;  // contiguous: merge
         } else {
-            entry.ranges.push([row.start, row.end]);
+            entry.ranges.push(row.start, row.end);
         }
     }
     // largest networks first in search results
@@ -62,7 +63,7 @@ export function buildASNIndex(rows: IASNRow[]): void {
 }
 
 function summary(e: IASNEntry): IASNSummary {
-    return { asn: e.asn, name: e.name, count: e.count, ranges: e.ranges.length };
+    return { asn: e.asn, name: e.name, count: e.count, ranges: e.ranges.length / 2 };
 }
 
 /** "15169", "AS15169" or part of a name ("google"), largest networks first */
@@ -118,8 +119,8 @@ export function getASNBlocks(asn: number, max: number = 20000): IASNBlocks {
     }
     const blocks: [number, number][] = [];
     let truncated = false;
-    for (const [start, end] of e.ranges) {
-        for (const b of rangeToCidrs(start, end)) {
+    for (let i = 0; i < e.ranges.length; i += 2) {
+        for (const b of rangeToCidrs(e.ranges[i], e.ranges[i + 1])) {
             if (blocks.length >= max) {
                 truncated = true;
                 break;
