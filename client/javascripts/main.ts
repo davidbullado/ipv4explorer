@@ -99,6 +99,7 @@ function clearSelection() {
 interface IShare {
     name: string;
     share: number;
+    code?: string;
 }
 
 interface IBlockInfo {
@@ -315,13 +316,23 @@ function renderBlockDetails(block: IBlockInfo) {
         for (const item of items) {
             const li = document.createElement("li");
             li.style.setProperty("--share", String(Math.max(item.share, 0.005)));
+            const label = document.createElement("span");
+            label.className = "label";
             const name = document.createElement("span");
             name.className = "name";
             name.textContent = item.name;
+            label.appendChild(name);
+            // country flag (flag-icons), only for a valid two-letter code
+            if (item.code && /^[A-Z]{2}$/.test(item.code)) {
+                const flag = document.createElement("span");
+                flag.className = "flag fi fi-" + item.code.toLowerCase();
+                flag.setAttribute("aria-hidden", "true");
+                label.appendChild(flag);
+            }
             const value = document.createElement("span");
             value.className = "value";
             value.textContent = formatShare(item.share);
-            li.appendChild(name);
+            li.appendChild(label);
             li.appendChild(value);
             ul.appendChild(li);
         }
