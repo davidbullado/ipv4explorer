@@ -331,15 +331,22 @@ function findVisitorIPv4() {
 
 
 
+// what the panel shows ("a.b.c.d" or "a.b.c.d/n"), queried by the whois button
+let panelSubject: string = "";
+
+function setPanelTitle(title: string, subject: string) {
+    document.querySelector("#show ip").textContent = title;
+    panelSubject = subject;
+}
+
 function showModal (search:IPv4) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = search.toString();
-    document.querySelector("#show .range").textContent = '';
+    setPanelTitle(search.toString(), search.toString());
     document.querySelector("#show .whois").textContent = "";
     renderBlockDetails(null);
     // country and network of this address
     queryJson(`/block/range/${search}/32`, (block: IBlockInfo) => {
-        if (document.querySelector("#show ip").textContent === search.toString()) {
+        if (panelSubject === search.toString()) {
             renderBlockDetails(block);
         }
     });
@@ -347,9 +354,9 @@ function showModal (search:IPv4) {
 
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = blockLabel(block);
-    document.querySelector("#show .range").textContent = block.count === 1 ? "" :
-        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} addresses)`;
+    setPanelTitle(block.count === 1 ? block.start
+        : `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} addresses)`,
+        blockLabel(block));
     document.querySelector("#show .whois").textContent = "";
     renderBlockDetails(block);
 }
@@ -415,6 +422,12 @@ function renderBlockDetails(block: IBlockInfo) {
             parent.appendChild(more);
         }
     };
+
+    if (block.count > 1) {
+        const p = document.createElement("p");
+        p.textContent = block.cidr;
+        section("Range").appendChild(p);
+    }
 
     if (block.registries && block.registries.length > 1) {
         shareList(section("Registries"), block.registries, block.registries.length, "");
@@ -487,7 +500,7 @@ export function whoisClick (){
         document.querySelector("#show .whois").textContent = "";
     } else {
         document.getElementById("show").className = "full";
-        let ip: string = document.querySelector("#show ip").textContent;
+        let ip: string = panelSubject;
         query(ip, function (whois) {
             document.querySelector("#show .whois").textContent = whois;
         });

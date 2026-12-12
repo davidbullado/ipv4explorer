@@ -125,7 +125,10 @@ a {
 .toolbar {
     display:flex;
     justify-content: flex-end;
-    height: 2vw;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 2vw;
+    margin-bottom: 6px;
     font-size: 1.1rem;
 }
 
@@ -419,12 +422,6 @@ a {
 /* ------------------------------------------------------------------ */
 /* Selected block details                                              */
 /* ------------------------------------------------------------------ */
-
-.info .range {
-    margin: 4px 0 6px;
-    color: #555;
-    font-size: 0.85rem;
-}
 
 .block-details {
     max-height: 45vh;
