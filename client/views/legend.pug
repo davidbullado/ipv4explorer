@@ -1,0 +1,41 @@
+div#legend.legend
+  button.legend-toggle(type='button' aria-expanded='true' aria-controls='legend-body')
+    | Legend
+    i.fa.fa-chevron-down(aria-hidden='true')
+  div#legend-body.legend-body
+    p.legend-title Who manages the block
+    ul.legend-rir
+      li
+        span.swatch(style='background:#FF9F1C')
+        b ARIN
+        span.region North America
+      li
+        span.swatch(style='background:#6320EE')
+        b RIPE
+        span.region Europe, Middle East, Central Asia
+      li
+        span.swatch(style='background:#EC3232')
+        b APNIC
+        span.region Asia-Pacific
+      li
+        span.swatch(style='background:#FFFCF2')
+        b LACNIC
+        span.region Latin America, Caribbean
+      li
+        span.swatch(style='background:#31B793')
+        b AFRINIC
+        span.region Africa
+      li
+        span.swatch(style='background:#FFFFFF')
+        b Reserved
+        span.region private, multicast, future use
+    p.legend-note Shades vary: blocks with the same designation or country share the same tint.
+    p.legend-zoom
+      | One tile:
+      |
+      b#legend-prefix /8
+      |
+      span#legend-count (16,777,216 addresses)
+    button.legend-about(type='button' onclick='ui.openAbout()')
+      i.fa.fa-info-circle(aria-hidden='true')
+      |  How to read this map

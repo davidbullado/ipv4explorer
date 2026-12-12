@@ -1,0 +1,144 @@
+div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hidden)
+  div.about-panel
+    div.about-header
+      h1#about-title About IPv4 Explorer
+      button.about-close(type='button' onclick='ui.closeAbout()' aria-label='Close') ×
+    div.about-content
+      p.lead
+        | An IPv4 address is a 32-bit number, so there are exactly 4,294,967,296 of them.
+        | This map shows all of them at once, and who is in charge of each block,
+        | the way a world map shows countries. Zoom in to go from the whole Internet down to a single address.
+
+      h2 How to read the map
+      ul
+        li
+          b Every square is a block of consecutive addresses.
+          |  The whole map is the entire IPv4 space. Each square splits into four smaller ones
+          |  (top-left, top-right, bottom-left, bottom-right), and so on, down to one address per square.
+          |  Nearby addresses therefore stay close to each other on the map.
+        li
+          b Each zoom level divides the block size by four.
+          |  At zoom 4 a tile is a /8 (16.7 million addresses); at the deepest zoom it is a single address.
+          |  The legend shows the size of a tile at the current zoom.
+        li
+          b Inside a tile:
+          |  the first address is at the top-left, the last one at the bottom-right,
+          |  the registry in the middle. Below it you find the IANA designation (when zoomed out)
+          |  or the countries and networks (ASNs) found in the block (when zoomed in).
+        li
+          b Colors
+          |  show the registry managing the block. Each block gets a slightly different shade
+          |  derived from its designation or countries, so neighbours with the same owner blend together
+          |  and borders appear where the owner changes.
+        li
+          b Click
+          |  anywhere to select a block or an address, then use the
+          |
+          i.fa.fa-address-book(aria-hidden='true')
+          |  whois button to see the official registration record.
+          |  You can also type an IP address or a domain name in the search bar.
+
+      h2 Glossary
+      dl
+        dt IPv4 address
+        dd
+          | A 32-bit number written as four bytes, like
+          |
+          code 8.8.8.8
+          | . Each byte goes from 0 to 255.
+        dt Block, prefix, CIDR notation (/8, /16, /24...)
+        dd
+          | A range of consecutive addresses. The number after the slash is how many leading bits are fixed:
+          |
+          code 10.0.0.0/8
+          |  is every address starting with 10 (16,777,216 addresses),
+          |
+          code 192.168.1.0/24
+          |  is 256 addresses.
+        dt IANA
+        dd
+          | The Internet Assigned Numbers Authority. It holds the whole address space
+          | and hands out large blocks (/8) to the five regional registries.
+          | It also keeps special ranges: private networks, loopback, multicast, reserved for future use.
+        dt RIR (Regional Internet Registry)
+        dd
+          | The organisation that allocates addresses to Internet providers, companies and universities in a region:
+          |
+          b ARIN
+          |  (United States, Canada, part of the Caribbean),
+          |
+          b RIPE NCC
+          |  (Europe, the Middle East, Central Asia),
+          |
+          b APNIC
+          |  (Asia-Pacific),
+          |
+          b LACNIC
+          |  (Latin America and the Caribbean) and
+          |
+          b AFRINIC
+          |  (Africa). A registry's region is not a continent, and blocks can be transferred
+          |  between registries, which is why a /8 often contains several colors.
+        dt Designation
+        dd
+          | The name IANA gives to a /8 in its registry: the RIR it was delegated to,
+          | or the organisation that received it before RIRs existed (legacy blocks such as
+          |
+          code 17.0.0.0/8
+          |  for Apple or
+          |
+          code 6.0.0.0/8
+          |  for the US Army).
+        dt ASN (Autonomous System Number)
+        dd
+          | The identifier of a network that routes its own addresses on the Internet,
+          | usually an Internet provider, a hosting company or a large organisation.
+          | The name shown is the organisation behind that network.
+        dt WHOIS
+        dd
+          | The public directory of the registries: who holds a block, since when, and how to contact them.
+          | The whois button queries the server of the registry that manages the address.
+
+      h2 Where the data comes from
+      ul
+        li
+          a(href='https://www.iana.org/assignments/ipv4-address-space/' target='_blank' rel='noopener') IANA IPv4 Address Space Registry
+          | : designation of each /8.
+        li
+          a(href='https://www.nro.net/about/rirs/statistics/' target='_blank' rel='noopener') NRO delegated statistics
+          | : the registry of every allocated range, published daily by the five RIRs. It follows transfers between registries.
+        li
+          a(href='https://lite.ip2location.com' target='_blank' rel='noopener') IP2Location LITE
+          |  (DB1 and ASN databases): country and network of each address, licensed under
+          |
+          a(href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noopener') CC BY-SA 4.0
+          | .
+        li WHOIS records are fetched live from the registries when you click the whois button.
+      p All datasets are refreshed every day.
+
+      h2 Limitations
+      ul
+        li
+          | Countries are estimates: IP geolocation is never exact, and some addresses
+          | (anycast services, VPNs, mobile networks) are used in many places at once.
+        li
+          | IP2Location LITE is a free database and is less precise than commercial ones:
+          | a small share of networks may be outdated, for example after a block was sold.
+        li
+          | When a tile contains several registries, it shows the one managing the most addresses.
+          | Zoom in to see the details.
+
+      h2 Why not a Hilbert curve?
+      p
+        | When this project started, Hilbert's work was not on the radar, so the map uses its own way
+        | of folding a line of numbers into a square. It is essentially a
+        |
+        a(href='https://en.wikipedia.org/wiki/Z-order_curve' target='_blank' rel='noopener') Z-order curve
+        | : simpler to compute, and the address of a tile can be read directly from its position.
+        | A switch between both layouts may come later.
+
+      p.about-footer
+        | Made by David Bullado.
+        |
+        a(href='https://github.com/davidbullado/ipv4explorer' target='_blank' rel='noopener') Source code on GitHub
+        | .
