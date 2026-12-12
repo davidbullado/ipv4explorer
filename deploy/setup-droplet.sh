@@ -2,6 +2,14 @@
 # Install / update IPv4 Explorer on a fresh Ubuntu 24.04 droplet.
 # Run as root:  bash setup-droplet.sh [branch]
 # Re-running it updates the code to the latest commit of the branch.
+#
+# Settings live in /etc/ipv4explorer.env (root only), one VAR=value per line:
+#   IP2LOCATION_TOKEN=...      required, asked on the first run
+#   V4_HOST=v4.example.org     optional: IPv4-only hostname (DNS A record only,
+#                              not proxied) answering /ip, so the page can place
+#                              visitors who browse over IPv6
+#   LE_EMAIL=you@example.org   with V4_HOST: Let's Encrypt account email; setting
+#                              it accepts the Let's Encrypt Subscriber Agreement
 set -euo pipefail
 
 BRANCH="${1:-production}"
@@ -38,6 +46,17 @@ if [ ! -s "$ENV_FILE" ]; then
   unset TOKEN
 fi
 
+# value of a setting from $ENV_FILE ("" when absent)
+conf() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true; }
+V4_HOST="$(conf V4_HOST)"
+LE_EMAIL="$(conf LE_EMAIL)"
+if [ -n "$V4_HOST" ] && ! [[ "$V4_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]; then
+  echo "Invalid V4_HOST in $ENV_FILE: $V4_HOST"; exit 1
+fi
+if [ -n "$V4_HOST" ]; then
+  apt-get install -yq certbot
+fi
+
 echo "==> Code ($BRANCH)"
 if [ -d "$APP_DIR/.git" ]; then
   sudo -u "$APP_USER" git -C "$APP_DIR" fetch --quiet origin "$BRANCH"
@@ -54,7 +73,7 @@ sudo -u "$APP_USER" -H npm run build
 
 echo "==> Data"
 # The token is only readable by root: pass it to the refresh script as the app user.
-sudo -u "$APP_USER" env "$(cat "$ENV_FILE")" ./refresh_ip2location.sh
+sudo -u "$APP_USER" env IP2LOCATION_TOKEN="$(conf IP2LOCATION_TOKEN)" ./refresh_ip2location.sh
 
 echo "==> systemd units"
 cat > /etc/systemd/system/ipv4explorer.service <<EOF
@@ -66,7 +85,7 @@ Wants=network-online.target
 [Service]
 User=$APP_USER
 WorkingDirectory=$APP_DIR
-Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1
+Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1${V4_HOST:+ IPV4_LOOKUP_URL=https://$V4_HOST/ip}
 ExecStart=/usr/bin/node app.js
 Restart=on-failure
 NoNewPrivileges=true
@@ -115,26 +134,27 @@ echo "==> nginx"
 # /etc/ssl/cloudflare/origin.pem and its key in /etc/ssl/cloudflare/origin.key
 CERT=/etc/ssl/cloudflare/origin.pem
 KEY=/etc/ssl/cloudflare/origin.key
-TLS_CONF=""
-if [ -s "$CERT" ] && [ -s "$KEY" ]; then
-  echo "Origin certificate found: enabling HTTPS"
-  chmod 600 "$KEY"
-  TLS_CONF="    listen 443 ssl default_server;
+LE_WEBROOT=/var/www/letsencrypt
+LE_LIVE="/etc/letsencrypt/live/$V4_HOST"
+
+write_nginx() {
+  local tls_conf="" v4_tls=""
+  if [ -s "$CERT" ] && [ -s "$KEY" ]; then
+    chmod 600 "$KEY"
+    tls_conf="    listen 443 ssl default_server;
     listen [::]:443 ssl default_server;
     ssl_certificate $CERT;
     ssl_certificate_key $KEY;
     ssl_protocols TLSv1.2 TLSv1.3;"
-else
-  echo "No origin certificate in $CERT: HTTP only (Cloudflare SSL mode must be Flexible)"
-fi
-cat > /etc/nginx/sites-available/ipv4explorer <<EOF
+  fi
+  cat > /etc/nginx/sites-available/ipv4explorer <<NGINX_MAIN
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
-$TLS_CONF
+$tls_conf
     server_name _;
-EOF
-cat >> /etc/nginx/sites-available/ipv4explorer <<'EOF'
+NGINX_MAIN
+  cat >> /etc/nginx/sites-available/ipv4explorer <<'NGINX_PROXY'
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -146,11 +166,70 @@ cat >> /etc/nginx/sites-available/ipv4explorer <<'EOF'
         proxy_read_timeout 30s;
     }
 }
-EOF
+NGINX_PROXY
+  [ -n "$V4_HOST" ] || return 0
+  # IPv4-only hostname: only answers the visitor's address on /ip
+  if [ -s "$LE_LIVE/fullchain.pem" ]; then
+    v4_tls="    listen 443 ssl;
+    listen [::]:443 ssl;
+    ssl_certificate $LE_LIVE/fullchain.pem;
+    ssl_certificate_key $LE_LIVE/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;"
+  fi
+  cat >> /etc/nginx/sites-available/ipv4explorer <<NGINX_V4
+
+server {
+    listen 80;
+    listen [::]:80;
+$v4_tls
+    server_name $V4_HOST;
+
+    location /.well-known/acme-challenge/ {
+        root $LE_WEBROOT;
+    }
+    location = /ip {
+        default_type text/plain;
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header Cache-Control "no-store" always;
+        return 200 \$remote_addr;
+    }
+    location / {
+        return 404;
+    }
+}
+NGINX_V4
+}
+
+if [ -s "$CERT" ] && [ -s "$KEY" ]; then
+  echo "Origin certificate found: enabling HTTPS"
+else
+  echo "No origin certificate in $CERT: HTTP only (Cloudflare SSL mode must be Flexible)"
+fi
+mkdir -p "$LE_WEBROOT"
+write_nginx
 rm -f /etc/nginx/sites-enabled/default
 ln -sf /etc/nginx/sites-available/ipv4explorer /etc/nginx/sites-enabled/ipv4explorer
 nginx -t
 systemctl reload nginx
+
+if [ -n "$V4_HOST" ] && [ ! -s "$LE_LIVE/fullchain.pem" ]; then
+  if [ -n "$LE_EMAIL" ]; then
+    echo "Requesting a Let's Encrypt certificate for $V4_HOST"
+    certbot certonly --webroot -w "$LE_WEBROOT" -d "$V4_HOST" \
+      --email "$LE_EMAIL" --agree-tos --non-interactive --no-eff-email
+    write_nginx
+    nginx -t
+    systemctl reload nginx
+  else
+    echo "V4_HOST is set but LE_EMAIL is not: no certificate, $V4_HOST serves HTTP only"
+  fi
+fi
+if [ -n "$V4_HOST" ]; then
+  # reload nginx when certbot renews the certificate
+  mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+  printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+  chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+fi
 
 echo "==> Firewall"
 ufw allow OpenSSH
@@ -164,4 +243,7 @@ for i in $(seq 1 30); do
 done
 curl -s -o /dev/null -w "Home page: HTTP %{http_code} (expected 200)\n" http://127.0.0.1/ || true
 curl -s -o /dev/null -w "Injection test /whois/1;1;1;1: HTTP %{http_code} (expected 204)\n" "http://127.0.0.1/whois/1;1;1;1" || true
+if [ -n "$V4_HOST" ]; then
+  curl -s -m 10 -o /dev/null -w "IPv4 lookup https://$V4_HOST/ip: HTTP %{http_code} (expected 200)\n" "https://$V4_HOST/ip" || true
+fi
 echo "Done. Logs: journalctl -u ipv4explorer -f"

@@ -6,7 +6,16 @@ import {IPv4Range} from "../../ipv4/ipv4";
 let mymap: L.Map = L.map("mapid").fitWorld();
 const initialSelection: string = document.getElementById("ip").innerText.trim();
 const initialRange: IPv4Range = IPv4Range.newIPv4RangeFromString(initialSelection);
-let myip: IPv4 = initialRange ? initialRange.pIpStart : IPv4.newIPv4FromString(initialSelection);
+const ipv4LookupUrl: string = document.getElementById("ipv4lookup").innerText.trim();
+
+function isIPv4(s: string): boolean {
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split(".").every((b) => Number(b) <= 255);
+}
+
+// the server gives the visitor's address; over IPv6 it has no place on this map
+const visitorIPv6: string = !initialRange && initialSelection.indexOf(":") >= 0 ? initialSelection : null;
+let myip: IPv4 = initialRange ? initialRange.pIpStart
+    : isIPv4(initialSelection) ? IPv4.newIPv4FromString(initialSelection) : new IPv4(0);
 let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 2;
 
 L.tileLayer("/tiles/{z}/{x}/{y}", {
@@ -251,11 +260,49 @@ window.onload = function () {
         mymap.setView(latlng, initZoomLevel);
         queryJson(`/block/range/${initialRange.pIpStart}/${initialRange.pRange}`, selectBlock);
     } else if (myip.toString() !== "0.0.0.0") {
-        let latlng: L.LatLng = getLatLng(mymap, castLPoint(myip.pPoint), 0.5);
-        mymap.setView(latlng, initZoomLevel);
-        marker = L.marker(latlng).addTo(mymap);
-        marker.bindPopup("You are here.<br/>" + myip).openPopup();
+        showVisitor(myip);
+    } else if (visitorIPv6) {
+        findVisitorIPv4();
     }
+}
+
+function showVisitor(ip: IPv4) {
+    const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
+    mymap.setView(latlng, initZoomLevel);
+    marker = L.marker(latlng).addTo(mymap);
+    marker.bindPopup("You are here.<br/>" + ip).openPopup();
+}
+
+function showNotice(text: string) {
+    const notice: HTMLElement = document.getElementById("notice");
+    notice.querySelector(".notice-text").textContent = text;
+    notice.hidden = false;
+}
+
+/**
+ * The visitor browses over IPv6: ask an IPv4-only address for their IPv4.
+ * Without IPv4 connectivity (or lookup), explain why they are not on the map.
+ */
+function findVisitorIPv4() {
+    const noIPv4 = () => showNotice(`You are browsing over IPv6 (${visitorIPv6}). `
+        + "IPv6 addresses have no place on this IPv4 map.");
+    if (!ipv4LookupUrl) {
+        return noIPv4();
+    }
+    const request = new XMLHttpRequest();
+    request.open("GET", ipv4LookupUrl, true);
+    request.timeout = 5000;
+    request.onload = () => {
+        const ip = request.responseText.trim();
+        if (request.status === 200 && isIPv4(ip)) {
+            showVisitor(IPv4.newIPv4FromString(ip));
+        } else {
+            noIPv4();
+        }
+    };
+    request.onerror = noIPv4;
+    request.ontimeout = noIPv4;
+    request.send();
 }
 
 
