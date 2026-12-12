@@ -6,7 +6,11 @@ block content
   div.hidden
     div#ip=myip
     div#zoomlevel=zoomlevel
+    div#ipv4lookup=ipv4Lookup
   div#mapid
+  div#notice(role='status' hidden)
+    span.notice-text
+    button.notice-close(type='button' aria-label='Close' onclick='this.parentNode.hidden = true') ×
   include toolbar.pug
   include legend.pug
   include about.pug

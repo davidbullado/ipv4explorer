@@ -1,5 +1,6 @@
 import { IPv4, getIPFromXYZ } from "../ipv4/index";
-import {getCountriesRange, getCountries, getASNs, filterOnIpWhois} from "./ipDetails";
+import {getCountriesRange, getCountries, getCountriesInfo, getASNs, filterOnIpWhois} from "./ipDetails";
+import { getFlagDataUri } from "./flags";
 import { getRIR } from "../ip2lite/rir";
 
 function getColorFromWhois ({whois, designation}) {
@@ -165,10 +166,12 @@ export function getXYTile (point) {
   const rir: string = getRIR(ipTile.pVal, ipTile.getLastIPMask(point.z * 2).pVal);
   const whois: string = rir !== null ? rir : resWhois[0].whois;
 
-  let res= {x: point.x, y: point.y, z: point.z, desc: null, asn: null, whois: whois, date: null, ip: strIP, ipEnd: ipTile.getLastIPMask(point.z * 2).pString, svg:null};
+  let res= {x: point.x, y: point.y, z: point.z, desc: null, countryCode: null, asn: null, whois: whois, date: null, ip: strIP, ipEnd: ipTile.getLastIPMask(point.z * 2).pString, svg:null};
   
   if ( point.z > 5 ) {
-      res.desc = getCountries(ipTile.pVal,point.z) ;
+      const countries = getCountriesInfo(ipTile.pVal, point.z);
+      res.desc = countries.desc;
+      res.countryCode = countries.code;
       res.asn = getASNs(ipTile.pVal,point.z);
       res.date = "";
   } else {
@@ -459,6 +462,88 @@ export const splitTextMultipleLines = (myText, maxLength) => {
   return result;
 }
 
+// flags used by the tile being built: each one is embedded once, in <defs>
+let usedFlags: Set<string> = new Set();
+
+const FLAG_RATIO = 4 / 3;
+// rough average glyph width of the tile font, to place a flag after a text
+const CHAR_WIDTH = 0.5;
+
+/**
+ * Wrap a text in lines of at most maxChars characters (a single longer word
+ * keeps its own line), at most maxLines lines, with "…" when it is cut.
+ */
+function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter((w) => w.length)) {
+    if (line && (line + " " + word).length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? line + " " + word : word;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  if (lines.length > maxLines) {
+    let last = lines[maxLines - 1];
+    if (last.length > maxChars - 1) {
+      last = last.slice(0, maxChars - 1);
+    }
+    lines.length = maxLines;
+    lines[maxLines - 1] = last.replace(/\s+$/, "") + "…";
+  }
+  return lines;
+}
+
+/**
+ * Centered lines of text starting at baseline firstY. When flagCode is given,
+ * the flag is drawn right after the last line.
+ */
+function textLines(lines: string[], firstY: number, lineHeight: number, fontSize: number,
+                   color: string, flagCode: string = null, opacity: number = 1): string {
+  let svg = "";
+  const flag = flagCode && getFlagDataUri(flagCode) ? flagCode.toLowerCase() : null;
+  // keep every line inside the tile: shrink the font if the widest one is too long
+  const MAX_WIDTH = 230;
+  const widest = Math.max(0, ...lines.map((l, i) =>
+    l.length * CHAR_WIDTH + (flag && i === lines.length - 1 ? 0.4 + 0.95 * FLAG_RATIO : 0)));
+  if (widest * fontSize > MAX_WIDTH) {
+    fontSize = Math.floor(MAX_WIDTH / widest);
+  }
+  lines.forEach((line, i) => {
+    const y = firstY + i * lineHeight;
+    const attrs = `font-size="${fontSize}" fill="${color}"` + (opacity < 1 ? ` fill-opacity="${opacity}"` : "");
+    if (flag && i === lines.length - 1) {
+      const flagHeight = Math.round(fontSize * 0.95);
+      const flagWidth = Math.round(flagHeight * FLAG_RATIO);
+      const gap = Math.round(fontSize * 0.4);
+      const textWidth = line.length * fontSize * CHAR_WIDTH;
+      const startX = Math.round(128 - (textWidth + gap + flagWidth) / 2);
+      usedFlags.add(flag);
+      svg += `<text text-anchor="start" x="${startX}" y="${y}" ${attrs}><![CDATA[${line}]]></text>
+      <use href="#flag-${flag}" x="${Math.round(startX + textWidth + gap)}" y="${Math.round(y - flagHeight * 0.85)}" width="${flagWidth}" height="${flagHeight}" />`;
+    } else {
+      svg += `<text text-anchor="middle" x="128" y="${y}" ${attrs}><![CDATA[${line}]]></text>`;
+    }
+  });
+  return svg;
+}
+
+/** <defs> content for the flags used by the last tile built */
+function flagDefs(): string {
+  let defs = "";
+  usedFlags.forEach((code) => {
+    defs += `<symbol id="flag-${code}" viewBox="0 0 640 480" preserveAspectRatio="none">
+      <rect width="640" height="480" fill="#fff" />
+      <image href="${getFlagDataUri(code)}" width="640" height="480" preserveAspectRatio="none" />
+    </symbol>`;
+  });
+  return defs;
+}
+
 /**
  * 
  * @param getXYTile 
@@ -619,8 +704,39 @@ function tileConstructSVG (coord, z_level, zinit) {
     return bloc;
   }
 
-  let designationBloc = customBloc(designation, 25, "middle", 156, 128, 15, 13, textcolor)
-  let asnBloc = asn && asn.length ? customBloc(asn, 35, "middle", 190, 128, 15, 10, textcolor) : "";
+  let labels: string;
+  if (currentTile.z <= 5) {
+    // zoomed out: the registry is the main information, then the IANA designation
+    labels = `<text text-anchor="middle" x="128" y="128" font-size="28" fill="${textcolor}" >
+    ${whois}
+  </text>` + customBloc(designation, 25, "middle", 156, 128, 15, 13, textcolor)
+      + (asn && asn.length ? customBloc(asn, 35, "middle", 190, 128, 15, 10, textcolor) : "");
+  } else {
+    // zoomed in: the organisation first, then the country (with its flag), then the registry
+    const hasAsn = asn && asn.length && asn !== "-";
+    const flag = currentTile.countryCode;
+    // IP2Location uses "-" for addresses without a known country
+    const country = designation === "-" ? "" : (designation || "");
+    if (hasAsn) {
+      const asnLines = wrapLines(asn, 17, 3);
+      const asnFirst = Math.round(113 - (asnLines.length - 1) * 27 / 2);
+      const countryFirst = asnFirst + (asnLines.length - 1) * 27 + 32;
+      const countryLines = country ? wrapLines(country, 24, 2) : [];
+      const registryY = countryFirst + (countryLines.length - 1) * 18 + 24;
+      labels = textLines(asnLines, asnFirst, 27, 24, textcolor)
+        + textLines(countryLines, countryFirst, 18, 15, textcolor, flag)
+        + (whois ? textLines([whois], registryY, 14, 12, textcolor, null, 0.75) : "");
+    } else if (!country) {
+      // nothing known but the registry: it becomes the main information
+      labels = whois ? textLines([whois], 136, 25, 22, textcolor) : "";
+    } else {
+      const countryLines = wrapLines(country, 18, 3);
+      const countryFirst = Math.round(122 - (countryLines.length - 1) * 25 / 2);
+      const registryY = countryFirst + (countryLines.length - 1) * 25 + 28;
+      labels = textLines(countryLines, countryFirst, 25, 22, textcolor, flag)
+        + (whois ? textLines([whois], registryY, 15, 13, textcolor, null, 0.75) : "");
+    }
+  }
 
   // a single-address tile: the last address is the first one, show it once
   const lastIP = currentTile.ip === currentTile.ipEnd ? "" : `<text text-anchor="end" x="240" y="240" font-size="19" fill="${textcolor}">
@@ -636,11 +752,7 @@ function tileConstructSVG (coord, z_level, zinit) {
   <text text-anchor="left" x="12" y="30" font-size="19" fill="${textcolor}">
     ${currentTile.ip}
   </text>
-  <text text-anchor="middle" x="128" y="128" font-size="28" fill="${textcolor}" >
-    ${whois}
-  </text>
-  ${designationBloc}
-  ${asnBloc}
+  ${labels}
   <!--text text-anchor="end" x="240" y="240" font-size="16" fill="${textcolor}">
     ${date}
   </text-->
@@ -655,12 +767,14 @@ function tileConstructSVG (coord, z_level, zinit) {
 function tileConstruct ( coord) {
   
   let tile ;
+  usedFlags = new Set();
 
   if (isTileInfoMoreThanOne(coord)) {
     tile = tileConstructSubSVG ( coord, 2, coord.z);
   } else {
     tile = tileConstructSVG ( coord, 3, coord.z);
   }
+  tile.defs = flagDefs();
 
   return tile;
 }

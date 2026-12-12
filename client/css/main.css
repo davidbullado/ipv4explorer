@@ -512,3 +512,38 @@ a {
     border-radius: 2px;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
+
+/* message under the search bar (e.g. visitor over IPv6) */
+#notice {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: max-content;
+    max-width: calc(100vw - 120px);
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #222;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    font-size: 0.85rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+#notice[hidden] {
+    display: none;
+}
+
+.notice-close {
+    border: none;
+    background: none;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: #777;
+    cursor: pointer;
+}

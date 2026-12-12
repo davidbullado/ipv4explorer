@@ -23,6 +23,11 @@ var app = express();
 app.set('views', path.join(__dirname, 'client/views'));
 app.set('view engine', 'pug');
 
+// IPv4-only address lookup (e.g. https://v4.example.org/ip), used by the page
+// to place visitors who browse over IPv6
+const ipv4Lookup: string = process.env.IPV4_LOOKUP_URL || "";
+app.locals.ipv4Lookup = /^https:\/\/[a-zA-Z0-9.-]+\/ip$/.test(ipv4Lookup) ? ipv4Lookup : "";
+
 app.use(express.static(path.join(__dirname, 'dist')));
 
 app.use('/', routes);
