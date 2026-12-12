@@ -27,3 +27,4 @@ build-tiles/ipv4-address-space.csv
 
 nro-ipv4.txt
 *.tmp
+.claude/settings.local.json
