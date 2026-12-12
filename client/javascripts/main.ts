@@ -631,12 +631,53 @@ interface IASNBlocks extends IASNSummary {
 
 // blocks of the network found by the search, drawn on a canvas (thousands of them)
 let highlight: L.FeatureGroup = null;
+let highlightBlocks: [number, number][] = [];
 const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
+// a block drawn smaller than this (in pixels) is shown as a dot
+const MIN_BLOCK_PX: number = 6;
 
 function clearHighlight() {
     highlight && mymap.removeLayer(highlight);
     highlight = null;
+    highlightBlocks = [];
+    // the map gets its colors back
+    mymap.getContainer().classList.remove("highlighting");
 }
+
+/**
+ * Draw the highlighted blocks for the current zoom: the map is dimmed (CSS),
+ * the blocks are bright with a white border, and blocks too small to see are
+ * drawn as dots. Returns the area covering all the blocks.
+ */
+function drawHighlight(): L.LatLngBounds {
+    highlight && mymap.removeLayer(highlight);
+    highlight = L.featureGroup();
+    let all: L.LatLngBounds = null;
+    const zoom: number = mymap.getZoom();
+    for (const [start, prefix] of highlightBlocks) {
+        const bounds = blockBounds(new IPv4(start), prefix);
+        all = all ? all.extend(bounds) : L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+        // side of the block on screen: a tile (256 px) is a block of prefix 2 * zoom
+        const px: number = 256 * Math.pow(2, zoom - Math.ceil(prefix / 2));
+        if (px < MIN_BLOCK_PX) {
+            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#ffffff",
+                weight: 1, fillColor: "#00e5ff", fillOpacity: 1, interactive: false }).addTo(highlight);
+        } else {
+            L.rectangle(bounds, { renderer: highlightRenderer, color: "#ffffff", weight: 2,
+                fillColor: "#00e5ff", fillOpacity: 0.7, interactive: false }).addTo(highlight);
+        }
+    }
+    highlight.addTo(mymap);
+    mymap.getContainer().classList.add("highlighting");
+    return all;
+}
+
+// dots and rectangles depend on the zoom
+mymap.on("zoomend", () => {
+    if (highlight && highlightBlocks.length) {
+        drawHighlight();
+    }
+});
 
 /** the panel shows a network or a list of networks: no whois buttons */
 function showPanelText(title: string) {
@@ -706,16 +747,10 @@ function showNetwork(asn: number, back: IBack = null) {
     queryJson(`/search/asn/${asn}`, (net: IASNBlocks) => {
         clearSelection();
         clearHighlight();
-        highlight = L.featureGroup();
-        for (const [start, prefix] of net.blocks) {
-            const bounds = blockBounds(new IPv4(start), prefix);
-            // a stroke keeps the smallest blocks visible when zoomed out
-            L.rectangle(bounds, { renderer: highlightRenderer, color: "#00337f", weight: 1.5,
-                fillColor: "#00d4ff", fillOpacity: 0.55, interactive: false }).addTo(highlight);
-        }
-        highlight.addTo(mymap);
-        if (net.blocks.length && !keepView) {
-            mymap.fitBounds(highlight.getBounds(), { padding: [40, 40], maxZoom: 14 });
+        highlightBlocks = net.blocks;
+        const area = drawHighlight();
+        if (area && !keepView) {
+            mymap.fitBounds(area, { padding: [40, 40], maxZoom: 14 });
         }
         updateQueryParamIp("AS" + net.asn);
 

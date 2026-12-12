@@ -769,3 +769,12 @@ a {
 .panel-back:focus-visible {
     text-decoration: underline;
 }
+
+/* a network is highlighted: the rest of the map fades to gray */
+.leaflet-tile-pane {
+    transition: filter 0.3s;
+}
+
+#mapid.highlighting .leaflet-tile-pane {
+    filter: grayscale(1) brightness(0.5);
+}
