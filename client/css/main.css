@@ -547,3 +547,14 @@ a {
     color: #777;
     cursor: pointer;
 }
+
+/* address in the "You are here" popup: opens its details */
+.visitor-ip {
+    font-weight: bold;
+    color: #0077b6;
+    text-decoration: underline dotted;
+}
+
+.visitor-ip:hover {
+    text-decoration: underline;
+}

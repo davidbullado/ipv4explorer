@@ -81,6 +81,8 @@ function castLPoint(p: IPoint): L.Point {
 
 var popup: L.Popup = L.popup();
 var marker: L.Marker;
+// "You are here": kept when another block or address is selected
+var visitorMarker: L.Marker;
 var selection;
 
 function onMapClick(e: any):void {
@@ -269,8 +271,30 @@ window.onload = function () {
 function showVisitor(ip: IPv4) {
     const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
     mymap.setView(latlng, initZoomLevel);
-    marker = L.marker(latlng).addTo(mymap);
-    marker.bindPopup("You are here.<br/>" + ip).openPopup();
+
+    // the address is a link: it selects that address and shows its details
+    const content = document.createElement("div");
+    content.appendChild(document.createTextNode("You are here."));
+    content.appendChild(document.createElement("br"));
+    const link = document.createElement("a");
+    link.href = "#";
+    link.className = "visitor-ip";
+    link.title = "Show the details of this address";
+    link.textContent = ip.toString();
+    link.addEventListener("click", (e: Event) => {
+        e.preventDefault();
+        showAddressDetails(ip);
+    });
+    content.appendChild(link);
+
+    visitorMarker = L.marker(latlng).addTo(mymap);
+    visitorMarker.bindPopup(content).openPopup();
+}
+
+/** select a single address (its tile at the deepest zoom) and show its details */
+function showAddressDetails(ip: IPv4) {
+    clearSelection();
+    queryJson(`/block/range/${ip}/32`, selectBlock);
 }
 
 function showNotice(text: string) {
