@@ -25,3 +25,5 @@ dist/bundle.js
 .env
 build-tiles/ipv4-address-space.csv
 
+nro-ipv4.txt
+*.tmp

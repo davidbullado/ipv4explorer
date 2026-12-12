@@ -3,6 +3,7 @@ import { IPv4 } from "../ipv4/index";
 import express = require('express');
 
 import fs = require("fs");
+import { loadRIR } from "./rir";
 
 export interface IDataIP {
     ipRangeStart: IPv4;
@@ -110,6 +111,8 @@ export function loadData() {
     console.log("csvParse: ipv4-address-space.csv");
     ip2lite.ipWhois = csvParse(buf.toString(), processRow );
     console.log("csvParse: ok");
+
+    loadRIR("./nro-ipv4.txt");
 
 }
 
