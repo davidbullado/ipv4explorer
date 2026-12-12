@@ -2,6 +2,7 @@ import debug = require("debug");
 import express = require("express");
 import path = require("path");
 import fs = require('fs');
+import crypto = require('crypto');
 
 import routes from "./routes/index";
 import tiles from "./routes/tiles";
@@ -26,6 +27,12 @@ app.set('view engine', 'pug');
 // IPv4-only address lookup (e.g. https://v4.example.org/ip), used by the page
 // to place visitors who browse over IPv6
 const ipv4Lookup: string = process.env.IPV4_LOOKUP_URL || "";
+// version of the client bundle in its URL: browsers (and Cloudflare, which
+// tells them to keep static files for hours) fetch the new one after a deploy
+const bundleFile: string = path.join(__dirname, 'dist', 'bundle.js');
+app.locals.assetVersion = fs.existsSync(bundleFile)
+    ? crypto.createHash('sha1').update(fs.readFileSync(bundleFile)).digest('hex').slice(0, 12)
+    : String(Date.now());
 app.locals.ipv4Lookup = /^https:\/\/[a-zA-Z0-9.-]+\/ip$/.test(ipv4Lookup) ? ipv4Lookup : "";
 
 app.use(express.static(path.join(__dirname, 'dist')));
