@@ -1,8 +1,9 @@
 import { IPv4 } from "../../ipv4/index";
 import * as L from "leaflet";
+import {control, LatLngBounds} from "leaflet";
+import {IPv4Range} from "../../ipv4/ipv4";
 
 let mymap: L.Map = L.map("mapid").fitWorld();
-
 let myip: IPv4 = IPv4.newIPv4FromString(document.getElementById("ip").innerText);
 let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 2;
 
@@ -69,24 +70,47 @@ function castLPoint(p: IPoint): L.Point {
 
 var popup: L.Popup = L.popup();
 var marker: L.Marker;
+var selection;
 
 function onMapClick(e: any):void {
     
-    const mypoint: L.Point = mymap.project(e.latlng, mymap.getZoom());
-    const myip: IPv4 = IPv4.newIPv4FromPoint( getAbsolutePoint(mymap, e.latlng) );
+    const mypoint: L.Point = getAbsolutePoint(mymap, e.latlng);
+    const myip: IPv4 = IPv4.newIPv4FromPoint(mypoint);
 
     document.getElementById("show").className = "off";
-    
+
     marker && mymap.removeLayer(marker);
-    marker = L.marker(e.latlng).addTo(mymap);
-    /*popup
-        .setLatLng(e.latlng)
-        .setContent(myip.toString())
-        .openOn(mymap);*/
+    selection && mymap.removeLayer(selection);
 
-    showModal(myip.toString());
 
-    updateQueryParamIp(myip.toString());
+    if (e.target._zoom <= 4) {
+        let myrange = myip.deduceRange(8);
+        let latlngf: L.LatLng = getLatLng(mymap, castLPoint(myrange.pIpStart.pPoint), 0.5);
+        let latlngt: L.LatLng = getLatLng(mymap, castLPoint(myrange.pIpEnd.pPoint), 0.5);
+        // define rectangle geographical bounds
+        let bounds = new LatLngBounds (latlngf, latlngt);
+
+        // create an orange rectangle
+        selection = L.rectangle(bounds, {color: "#ff7800", weight: 1}).addTo(mymap);
+        // zoom the map to the rectangle bounds
+        //mymap.fitBounds(bounds);
+
+        queryJson(`/info/${mypoint.x}/${mypoint.y}/${e.target._zoom}`,(r) => {
+            let ir = IPv4Range.newIPv4RangeFromString(r.ip);
+            showModalRange(ir);
+            updateQueryParamIp(ir.toString());
+        });
+    } else {
+        marker = L.marker(e.latlng).addTo(mymap);
+        /*popup
+            .setLatLng(e.latlng)
+            .setContent(myip.toString())
+            .openOn(mymap);*/
+
+        showModal(myip);
+
+        updateQueryParamIp(myip.toString());
+    }
 }
 
 
@@ -114,7 +138,7 @@ function updateQueryParamIp(ip: string) {
 function query(ip, callback) {
     
     var request = new XMLHttpRequest();
-    request.open('GET', '/whois/'+ip, true);
+    request.open('GET', '/whois/'+ip.replace('/','_-_'), true);
     
     request.onload = function() {
       if (request.status >= 200 && request.status < 400) {
@@ -162,6 +186,31 @@ function queryNS(ns, callback) {
 }
 
 
+function queryJson(url, callback) {
+
+    const request = new XMLHttpRequest();
+    request.responseType = 'json';
+    request.open('GET', url, true);
+
+    request.onload = function() {
+        if (request.status >= 200 && request.status < 400) {
+            // Success!
+            var resp = request.response;
+            callback(resp);
+        } else {
+            // We reached our target server, but it returned an error
+            console.log('We reached our target server, but it returned an error');
+        }
+    };
+
+    request.onerror = function() {
+        // There was a connection error of some sort
+        console.log('There was a connection error of some sort');
+    };
+
+    request.send();
+}
+
 mymap.on("click", onMapClick);
 
 mymap.on('zoomend', function() {
@@ -186,9 +235,16 @@ window.onload = function () {
 
 
 
-function showModal (search:string) {
+function showModal (search:IPv4) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = search;
+    document.querySelector("#show ip").textContent = search.toString();
+    document.querySelector("#show .range").textContent = '';
+    document.querySelector("#show .whois").textContent = "";
+}
+function showModalRange (search:IPv4Range) {
+    document.getElementById("show").className = "mini";
+    document.querySelector("#show ip").textContent = search.toString();
+    document.querySelector("#show .range").textContent = `${search.pIpStart} to ${search.pIpEnd} (${search.howMany} addresses)`;
     document.querySelector("#show .whois").textContent = "";
 }
 
@@ -212,7 +268,7 @@ export function addMarkerForIP ( searchString:string ) {
             .setLatLng(latlng)
             .setContent(ip.toString())
             .openOn(mymap);*/
-        showModal(ip.toString());
+        showModal(ip);
     } else if ((new RegExp(nsReg)).test(searchString)) {
         let ns = searchString;
         queryNS(ns, function (ipString) {
@@ -226,7 +282,7 @@ export function addMarkerForIP ( searchString:string ) {
                 .setLatLng(latlng)
                 .setContent(ip.toString())
                 .openOn(mymap);*/
-            showModal(ip.toString());
+            showModal(ip);
         });
     } else {
 

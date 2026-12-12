@@ -1,0 +1,148 @@
+#!/bin/bash
+# Install / update IPv4 Explorer on a fresh Ubuntu 24.04 droplet.
+# Run as root:  bash setup-droplet.sh [branch]
+# Re-running it updates the code to the latest commit of the branch.
+set -euo pipefail
+
+BRANCH="${1:-production}"
+REPO="${REPO:-https://github.com/davidbullado/ipv4explorer.git}"
+APP_USER="ipv4"
+APP_HOME="/opt/ipv4explorer"
+APP_DIR="$APP_HOME/app"
+ENV_FILE="/etc/ipv4explorer.env"
+
+[ "$(id -u)" -eq 0 ] || { echo "Run as root"; exit 1; }
+
+echo "==> System packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+apt-get upgrade -yq
+apt-get install -yq git curl ca-certificates unzip wget whois nginx ufw unattended-upgrades
+
+echo "==> Node.js 22"
+if ! node -v 2>/dev/null | grep -q '^v22\.'; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  apt-get install -yq nodejs
+fi
+node -v
+
+echo "==> Application user"
+id "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --home-dir "$APP_HOME" --shell /usr/sbin/nologin "$APP_USER"
+
+echo "==> IP2Location token"
+if [ ! -s "$ENV_FILE" ]; then
+  read -rsp "IP2Location token (input hidden): " TOKEN; echo
+  [ -n "$TOKEN" ] || { echo "Token required"; exit 1; }
+  install -m 600 -o root -g root /dev/null "$ENV_FILE"
+  echo "IP2LOCATION_TOKEN=$TOKEN" > "$ENV_FILE"
+  unset TOKEN
+fi
+
+echo "==> Code ($BRANCH)"
+if [ -d "$APP_DIR/.git" ]; then
+  sudo -u "$APP_USER" git -C "$APP_DIR" fetch --quiet origin "$BRANCH"
+  sudo -u "$APP_USER" git -C "$APP_DIR" checkout --quiet -B "$BRANCH" "origin/$BRANCH"
+else
+  sudo -u "$APP_USER" git clone --quiet --branch "$BRANCH" "$REPO" "$APP_DIR"
+fi
+sudo -u "$APP_USER" git -C "$APP_DIR" log --oneline -1
+
+echo "==> Build"
+cd "$APP_DIR"
+sudo -u "$APP_USER" -H npm ci --no-audit --no-fund
+sudo -u "$APP_USER" -H npm run build
+
+echo "==> Data"
+# The token is only readable by root: pass it to the refresh script as the app user.
+sudo -u "$APP_USER" env "$(cat "$ENV_FILE")" ./refresh_ip2location.sh
+
+echo "==> systemd units"
+cat > /etc/systemd/system/ipv4explorer.service <<EOF
+[Unit]
+Description=IPv4 Explorer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=$APP_USER
+WorkingDirectory=$APP_DIR
+Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1
+ExecStart=/usr/bin/node app.js
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=$APP_DIR
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/ipv4explorer-refresh.service <<EOF
+[Unit]
+Description=Refresh IPv4 Explorer data
+
+[Service]
+Type=oneshot
+User=$APP_USER
+WorkingDirectory=$APP_DIR
+EnvironmentFile=$ENV_FILE
+ExecStart=$APP_DIR/refresh_ip2location.sh
+ExecStartPost=+/bin/systemctl restart ipv4explorer.service
+EOF
+
+cat > /etc/systemd/system/ipv4explorer-refresh.timer <<EOF
+[Unit]
+Description=Refresh IPv4 Explorer data daily
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now ipv4explorer-refresh.timer
+systemctl enable ipv4explorer.service
+systemctl restart ipv4explorer.service
+
+echo "==> nginx"
+cat > /etc/nginx/sites-available/ipv4explorer <<'EOF'
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+    }
+}
+EOF
+rm -f /etc/nginx/sites-enabled/default
+ln -sf /etc/nginx/sites-available/ipv4explorer /etc/nginx/sites-enabled/ipv4explorer
+nginx -t
+systemctl reload nginx
+
+echo "==> Firewall"
+ufw allow OpenSSH
+ufw allow 'Nginx Full'
+ufw --force enable
+
+echo "==> Check"
+for i in $(seq 1 30); do
+  curl -fs -o /dev/null http://127.0.0.1/ && break
+  sleep 1
+done
+curl -s -o /dev/null -w "Home page: HTTP %{http_code} (expected 200)\n" http://127.0.0.1/ || true
+curl -s -o /dev/null -w "Injection test /whois/1;1;1;1: HTTP %{http_code} (expected 204)\n" "http://127.0.0.1/whois/1;1;1;1" || true
+echo "Done. Logs: journalctl -u ipv4explorer -f"

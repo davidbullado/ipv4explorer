@@ -132,6 +132,90 @@ export class IPv4 {
     static getIntValue(ip_b3: number, ip_b2: number, ip_b1: number, ip_b0: number): number {
         return ip_b3 * IPv4.pow_256_3 + ip_b2 * IPv4.pow_256_2 + ip_b1 * 256 + ip_b0;
     }
+
+    static newIPv4FromRange(s:string): IPv4[] {
+
+        let ipReg: string = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
+        let fullReg: string = "^(" + ipReg + "\." + ipReg + "\." + ipReg + "\." + ipReg + ")/([0-9]{1,2})$";
+
+        let regExpExecArray = (new RegExp(fullReg)).exec(s);
+        if (regExpExecArray) {
+            let r = regExpExecArray[6];
+            let ipstart = IPv4.newIPv4FromString(regExpExecArray[1]);
+            let ipend = new IPv4(ipstart.ipval+(Math.pow(2,  parseInt(r))-1));
+            return [ipstart, ipend];
+        }
+        return [];
+    }
+
+    public deduceRange(r: number) {
+        let lowMask = Math.pow(2,32-r) - 1;
+        let highMask = 0xffffffff - lowMask;
+        let range = new IPv4Range(this.pVal & highMask);
+        range.pIpEnd = new IPv4(this.pVal | lowMask);
+        return range;
+    }
+}
+
+export class IPv4Range {
+    private ipStart: IPv4;
+    private ipEnd: IPv4;
+    private range: number;
+
+    constructor(value: number = 0, range: number = 32) {
+        this.ipStart = new IPv4(value);
+        this.range = range;
+    }
+    public toString = (): string => {
+        return this.ipStart.toString()+'/'+this.range;
+    }
+
+    get pIpStart(): IPv4 {
+        return this.ipStart;
+    }
+    set pIpStart(s: IPv4) {
+        this.ipStart =  s;
+        this.ipEnd = null;
+    }
+
+    get pRange(): number {
+        return this.range;
+    }
+
+    set pRange(r: number) {
+        this.range = r;
+    }
+
+    get pIpEnd(): IPv4 {
+        if (!this.ipEnd) {
+            this.ipEnd = new IPv4(this.ipStart.pVal+(Math.pow(2,  32-this.range)-1));
+        }
+        return this.ipEnd;
+    }
+    set pIpEnd(e: IPv4) {
+        let delta = e.pVal - this.ipStart.pVal;
+        this.ipEnd = e;
+        this.range = 32-Math.log2(delta+1);
+    }
+
+    get howMany(): number {
+        return Math.pow(2,32-this.range)-1;
+    }
+
+    static newIPv4RangeFromString(s:string): IPv4Range {
+        let ipReg: string = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
+        let fullReg: string = "^(" + ipReg + "\." + ipReg + "\." + ipReg + "\." + ipReg + ")/([0-9]{1,2})$";
+
+        let regExpExecArray = (new RegExp(fullReg)).exec(s);
+        if (regExpExecArray) {
+            let r = regExpExecArray[6];
+            let res = new IPv4Range();
+            res.ipStart = IPv4.newIPv4FromString(regExpExecArray[1]);
+            res.pRange = parseInt(r);
+            return res;
+        }
+        return null;
+    }
 }
 
 export default IPv4;

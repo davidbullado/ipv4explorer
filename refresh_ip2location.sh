@@ -1,15 +1,40 @@
 #!/bin/bash
-source /etc/environment
+# Download IP2Location LITE databases and the IANA IPv4 address space.
+# Each file is (re)downloaded when missing or older than 2 days.
+set -e
 
-rm db1lite.zip
-wget -O db1lite.zip "http://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=DB1LITE"
-[ -f db1lite.zip ] && unzip -o db1lite.zip
+cd "$(dirname "$0")"
+echo "Refreshing data in: $PWD"
 
-rm DBASNLITE.zip
-wget -O DBASNLITE.zip "http://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=DBASNLITE"
-[ -f DBASNLITE.zip ] && unzip -o DBASNLITE.zip
+if [ -z "$IP2LOCATION_TOKEN" ]; then
+   echo "IP2LOCATION_TOKEN is not set (create a .env file or set it in the environment)" && exit 1
+fi
 
-wget -O ipv4-address-space.csv https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv
-[ -f ipv4-address-space.csv ] && cp -rf ipv4-address-space.csv build-tiles/ipv4-address-space.csv
+needs_refresh() {
+  [ ! -f "$1" ] || [ -n "$(find "$1" -mtime +2 -print)" ]
+}
 
-sudo service ipv4explorer restart
+refresh_ip2location() {
+  local file=$1 code=$2
+  if needs_refresh "$file"; then
+    echo "Downloading $file"
+    wget -q -O "$file.tmp" "https://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=${code}"
+    unzip -o "$file.tmp"
+    mv "$file.tmp" "$file"
+  else
+    echo "$file is less than 2 days old, skipping"
+  fi
+}
+
+refresh_ip2location db1lite.zip DB1LITE
+refresh_ip2location DBASNLITE.zip DBASNLITE
+
+FILE=ipv4-address-space.csv
+if needs_refresh "$FILE"; then
+  echo "Downloading $FILE"
+  wget -q -O "$FILE.tmp" https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv
+  mv "$FILE.tmp" "$FILE"
+  cp -f "$FILE" build-tiles/ipv4-address-space.csv
+else
+  echo "$FILE is less than 2 days old, skipping"
+fi

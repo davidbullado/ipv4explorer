@@ -9,31 +9,24 @@ module.exports = {
     // Bundle absolute resource paths in the source-map,
     // so VSCode can match the source file.
     devtoolModuleFilenameTemplate: '[absolute-resource-path]',
-    libraryTarget: 'var',
-    library: 'ui'
+    library: { name: 'ui', type: 'var' }
   },
   resolve: {
     // Add '.ts' and '.tsx' as a resolvable extension.
     extensions: [".webpack.js", ".web.js", ".ts", ".tsx", ".js"]
   },
   module: {
-    // your modules...
     rules: [{
-      test: /\.pug/,
-      loaders: ['html-loader', 'pug-html-loader']
+      test: /\.pug$/,
+      use: ['html-loader', 'pug-plain-loader']
     },{
       test: /\.tsx?$/, loader: "ts-loader"
     },{
       test: /\.css$/,
-      loaders: [
-        'style-loader',
-        'css-loader'
-      ]
+      use: ['style-loader', 'css-loader']
     },{
       test: /\.(svg|gif|png|eot|woff|ttf)$/,
-      loaders: [
-        'url-loader'
-      ]
+      type: 'asset/inline'
     }]
   },
   devtool: 'cheap-source-map'
