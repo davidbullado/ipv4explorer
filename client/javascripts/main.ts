@@ -168,7 +168,7 @@ function selectBlock(block: IBlockInfo) {
     showModalBlock(block);
     updateQueryParamIp(blockLabel(block));
     // once the panel is laid out, move the map if the panel hides the selection
-    window.requestAnimationFrame(() => keepVisibleAbovePanel(bounds));
+    window.requestAnimationFrame(() => keepView || keepVisibleAbovePanel(bounds));
 }
 
 /**
@@ -319,7 +319,37 @@ mymap.on('zoomend', function() {
 
 
 
+// After a layout switch, the address that was at the center of the screen is
+// shown again (it moves elsewhere on the map with the other curve)
+const VIEW_KEY = "ipv4explorer.view";
+function takeSavedView(): { ip: number, zoom: number } {
+    try {
+        const saved = JSON.parse(window.sessionStorage.getItem(VIEW_KEY) || "null");
+        window.sessionStorage.removeItem(VIEW_KEY);
+        if (saved && typeof saved.ip === "number" && typeof saved.zoom === "number") {
+            return saved;
+        }
+    } catch (e) {
+        // no saved view
+    }
+    return null;
+}
+function saveView() {
+    const p: L.Point = getAbsolutePoint(mymap, mymap.getCenter());
+    const point = { x: Math.min(Math.max(p.x, 0), 0xFFFF), y: Math.min(Math.max(p.y, 0), 0xFFFF) };
+    try {
+        window.sessionStorage.setItem(VIEW_KEY, JSON.stringify({
+            ip: IPv4.newIPv4FromPoint(point).pVal, zoom: mymap.getZoom() }));
+    } catch (e) {
+        // the view is not kept
+    }
+}
+// while true, loading a selection or the visitor's position does not move the map
+let keepView: boolean = false;
+
 window.onload = function () {
+    const savedView = takeSavedView();
+    keepView = savedView !== null;
     if (/^AS[0-9]{1,10}$/i.test(initialSelection)) {
         // a network from a shared link (@ip=AS15169): highlight its blocks
         showNetwork(Number(initialSelection.slice(2)));
@@ -337,6 +367,11 @@ window.onload = function () {
     } else if (visitorIPv6) {
         findVisitorIPv4(visitorIPv6);
     }
+    if (savedView) {
+        mymap.setView(getLatLng(mymap, castLPoint(new IPv4(savedView.ip).pPoint), 0.5), savedView.zoom);
+        // the requests above answer within a few seconds
+        window.setTimeout(() => { keepView = false; }, 5000);
+    }
 }
 
 // the visitor's IPv4 address, once known
@@ -345,7 +380,9 @@ let visitorIPv4: IPv4 = null;
 function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
     visitorIPv4 = ip;
     const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
-    mymap.setView(latlng, zoom);
+    if (!keepView) {
+        mymap.setView(latlng, zoom);
+    }
 
     // the address is a link: it selects that address and shows its details
     const content = document.createElement("div");
@@ -649,7 +686,7 @@ function showNetwork(asn: number) {
                 fillColor: "#00d4ff", fillOpacity: 0.55, interactive: false }).addTo(highlight);
         }
         highlight.addTo(mymap);
-        if (net.blocks.length) {
+        if (net.blocks.length && !keepView) {
             mymap.fitBounds(highlight.getBounds(), { padding: [40, 40], maxZoom: 14 });
         }
         updateQueryParamIp("AS" + net.asn);
@@ -963,6 +1000,7 @@ const clickActions: { [name: string]: (el: HTMLElement) => void } = {
         } catch (e) {
             return;  // storage blocked: the choice could not be kept
         }
+        saveView();
         window.location.reload();
     },
     closeNotice: (el) => { (el.parentNode as HTMLElement).hidden = true; },
