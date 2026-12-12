@@ -66,17 +66,32 @@ a {
     border : 0.1vw solid black;
 }
 
+/* anchored at the bottom, never taller than the space under the search bar */
 #show.mini {
     top: auto;
     left: 50%;
-    bottom:3%;
+    bottom: 40px;
     width: 33vw;
-    max-height: 80%;
-    transform: translate(-50%, -50%);
+    min-width: 340px;
+    max-height: calc(100% - 120px);
+    box-sizing: border-box;
+    transform: translate(-50%, 0);
 }
 
 .mini .whois {
-    font-size:50%;
+    font-size: 0.72rem;
+}
+
+/* the whois record scrolls inside the panel and takes the room left */
+.mini .content {
+    min-height: 0;
+    max-height: 40vh;
+}
+
+.mini .info {
+    flex-shrink: 1;
+    min-height: 60px;
+    overflow: auto;
 }
 
 @media (max-width : 800px) {
@@ -554,4 +569,25 @@ a {
 
 .visitor-ip:hover {
     text-decoration: underline;
+}
+
+/* whois buttons and record */
+.menu {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.menu .btn[hidden] {
+    display: none;
+}
+
+.whois {
+    padding: 8px;
+    margin-top: 8px;
+    border-radius: 6px;
+}
+
+.whois:empty {
+    display: none;
 }

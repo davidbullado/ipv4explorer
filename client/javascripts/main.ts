@@ -342,7 +342,7 @@ function setPanelTitle(title: string, subject: string) {
 function showModal (search:IPv4) {
     document.getElementById("show").className = "mini";
     setPanelTitle(search.toString(), search.toString());
-    document.querySelector("#show .whois").textContent = "";
+    resetWhois();
     renderBlockDetails(null);
     // country and network of this address
     queryJson(`/block/range/${search}/32`, (block: IBlockInfo) => {
@@ -355,7 +355,7 @@ function showModal (search:IPv4) {
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
     setPanelTitle(block.count === 1 ? block.start : `${block.start} to ${block.end}`, blockLabel(block));
-    document.querySelector("#show .whois").textContent = "";
+    resetWhois();
     renderBlockDetails(block);
 }
 
@@ -494,18 +494,51 @@ export function addMarkerForIP ( searchString:string ) {
     }
 }
 
-export function whoisClick (){
-    let whois: string = document.querySelector("#show .whois").textContent;
-    if (whois !== "") {
-        document.getElementById("show").className = "mini";
-        document.querySelector("#show .whois").textContent = "";
-    } else {
-        document.getElementById("show").className = "full";
-        let ip: string = panelSubject;
-        query(ip, function (whois) {
-            document.querySelector("#show .whois").textContent = whois;
-        });
+// whois record shown under the details of the selection
+let whoisState: "none" | "loading" | "loaded" = "none";
+
+function setButton(selector: string, icon: string, label: string) {
+    const button: HTMLElement = document.querySelector(selector);
+    button.querySelector(".fa").className = "fa " + icon;
+    button.querySelector(".label").textContent = " " + label;
+}
+
+function resetWhois() {
+    whoisState = "none";
+    document.querySelector("#show .whois").textContent = "";
+    setButton("#show .whois-toggle", "fa-address-book", "whois");
+    setButton("#show .whois-expand", "fa-expand", "Enlarge");
+    (document.querySelector("#show .whois-expand") as HTMLElement).hidden = true;
+}
+
+export function whoisClick() {
+    const show: HTMLElement = document.getElementById("show");
+    if (whoisState !== "none") {
+        // hide the record, back to the normal size
+        show.className = "mini";
+        resetWhois();
+        return;
     }
+    const box: HTMLElement = document.querySelector("#show .whois");
+    const subject: string = panelSubject;
+    whoisState = "loading";
+    box.textContent = "Loading the whois record...";
+    setButton("#show .whois-toggle", "fa-address-book", "Hide whois");
+    query(subject, (record: string) => {
+        if (panelSubject !== subject || whoisState !== "loading") {
+            return;  // another selection, or hidden meanwhile
+        }
+        whoisState = "loaded";
+        box.textContent = record.trim() || "No whois record found.";
+        (document.querySelector("#show .whois-expand") as HTMLElement).hidden = false;
+    });
+}
+
+export function whoisExpandClick() {
+    const show: HTMLElement = document.getElementById("show");
+    const enlarge: boolean = show.className !== "full";
+    show.className = enlarge ? "full" : "mini";
+    setButton("#show .whois-expand", enlarge ? "fa-compress" : "fa-expand", enlarge ? "Reduce" : "Enlarge");
 }
 
 // ---------------------------------------------------------------------------

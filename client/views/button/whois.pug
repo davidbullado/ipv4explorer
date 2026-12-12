@@ -1,3 +1,6 @@
-button.btn(onclick='ui.whoisClick()')
-  i.fa.fa-address-book
-  |  whois
+button.btn.whois-toggle(type='button' onclick='ui.whoisClick()')
+  i.fa.fa-address-book(aria-hidden='true')
+  span.label  whois
+button.btn.whois-expand(type='button' onclick='ui.whoisExpandClick()' title='Enlarge the whois record' hidden)
+  i.fa.fa-expand(aria-hidden='true')
+  span.label  Enlarge
