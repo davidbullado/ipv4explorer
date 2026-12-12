@@ -26,7 +26,7 @@ function getCountriesRangeForIndex(idx: number[], arr: any[], ipStart: number, i
 export function getCountriesRange(ipStart: number, ipEnd: number): IDataIP[] {
     return getCountriesRangeForIndex(ip2lite.ipArrayIdx, ip2lite.ipArray, ipStart, ipEnd);
 }
-function getASNsRange(ipStart: number, ipEnd: number): IDataIPASN[] {
+export function getASNsRange(ipStart: number, ipEnd: number): IDataIPASN[] {
     return getCountriesRangeForIndex(ip2lite.ipArrayASNIdx, ip2lite.ipArrayASN, ipStart, ipEnd);
 }
 

@@ -4,7 +4,9 @@ import {control, LatLngBounds} from "leaflet";
 import {IPv4Range} from "../../ipv4/ipv4";
 
 let mymap: L.Map = L.map("mapid").fitWorld();
-let myip: IPv4 = IPv4.newIPv4FromString(document.getElementById("ip").innerText);
+const initialSelection: string = document.getElementById("ip").innerText.trim();
+const initialRange: IPv4Range = IPv4Range.newIPv4RangeFromString(initialSelection);
+let myip: IPv4 = initialRange ? initialRange.pIpStart : IPv4.newIPv4FromString(initialSelection);
 let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 2;
 
 L.tileLayer("/tiles/{z}/{x}/{y}", {
@@ -73,50 +75,66 @@ var marker: L.Marker;
 var selection;
 
 function onMapClick(e: any):void {
-    
+
     const mypoint: L.Point = getAbsolutePoint(mymap, e.latlng);
     // click in the black area around the map: no address there
     if (mypoint.x < 0 || mypoint.y < 0 || mypoint.x > 0xFFFF || mypoint.y > 0xFFFF) {
         return;
     }
-    const myip: IPv4 = IPv4.newIPv4FromPoint(mypoint);
 
-    document.getElementById("show").className = "off";
+    clearSelection();
 
-    marker && mymap.removeLayer(marker);
-    selection && mymap.removeLayer(selection);
-
-
-    if (e.target._zoom <= 4) {
-        let myrange = myip.deduceRange(8);
-        let latlngf: L.LatLng = getLatLng(mymap, castLPoint(myrange.pIpStart.pPoint), 0.5);
-        let latlngt: L.LatLng = getLatLng(mymap, castLPoint(myrange.pIpEnd.pPoint), 0.5);
-        // define rectangle geographical bounds
-        let bounds = new LatLngBounds (latlngf, latlngt);
-
-        // create an orange rectangle
-        selection = L.rectangle(bounds, {color: "#ff7800", weight: 1}).addTo(mymap);
-        // zoom the map to the rectangle bounds
-        //mymap.fitBounds(bounds);
-
-        queryJson(`/info/${mypoint.x}/${mypoint.y}/${e.target._zoom}`,(r) => {
-            let ir = IPv4Range.newIPv4RangeFromString(r.ip);
-            showModalRange(ir);
-            updateQueryParamIp(ir.toString());
-        });
-    } else {
+    if (mymap.getZoom() >= mymap.getMaxZoom()) {
+        // deepest zoom: one square is one address
+        const myip: IPv4 = IPv4.newIPv4FromPoint(mypoint);
         marker = L.marker(e.latlng).addTo(mymap);
-        /*popup
-            .setLatLng(e.latlng)
-            .setContent(myip.toString())
-            .openOn(mymap);*/
-
         showModal(myip);
-
         updateQueryParamIp(myip.toString());
+    } else {
+        // select the square drawn under the cursor
+        queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}`, selectBlock);
     }
 }
 
+function clearSelection() {
+    document.getElementById("show").className = "off";
+    marker && mymap.removeLayer(marker);
+    selection && mymap.removeLayer(selection);
+    marker = null;
+    selection = null;
+}
+
+interface IShare {
+    name: string;
+    share: number;
+}
+
+interface IBlockInfo {
+    cidr: string;
+    start: string;
+    end: string;
+    prefix: number;
+    count: number;
+    rir: string;
+    registries: IShare[];
+    designations: string[];
+    countries: IShare[];
+    countryTotal: number;
+    asns: IShare[];
+    asnTotal: number;
+}
+
+function selectBlock(block: IBlockInfo) {
+    const start: IPv4 = IPv4.newIPv4FromString(block.start);
+    const end: IPv4 = IPv4.newIPv4FromString(block.end);
+    // from the top-left corner of the first address to the bottom-right corner of the last one
+    const bounds = new LatLngBounds(
+        getLatLng(mymap, castLPoint(start.pPoint), 0),
+        getLatLng(mymap, castLPoint(end.pPoint), 1));
+    selection = L.rectangle(bounds, { color: "#ff7800", weight: 2, fillOpacity: 0.1 }).addTo(mymap);
+    showModalBlock(block);
+    updateQueryParamIp(block.cidr);
+}
 
 function getQueryParams(): URLSearchParams {
     // Get current parameters from the address bar
@@ -229,7 +247,12 @@ mymap.on('zoomend', function() {
 
 
 window.onload = function () {
-    if (myip.toString() !== "0.0.0.0") {
+    if (initialRange) {
+        // a block in the URL: show and select it
+        const latlng: L.LatLng = getLatLng(mymap, castLPoint(initialRange.pIpStart.pPoint), 0.5);
+        mymap.setView(latlng, initZoomLevel);
+        queryJson(`/block/range/${initialRange.pIpStart}/${initialRange.pRange}`, selectBlock);
+    } else if (myip.toString() !== "0.0.0.0") {
         let latlng: L.LatLng = getLatLng(mymap, castLPoint(myip.pPoint), 0.5);
         mymap.setView(latlng, initZoomLevel);
         marker = L.marker(latlng).addTo(mymap);
@@ -244,12 +267,97 @@ function showModal (search:IPv4) {
     document.querySelector("#show ip").textContent = search.toString();
     document.querySelector("#show .range").textContent = '';
     document.querySelector("#show .whois").textContent = "";
+    renderBlockDetails(null);
+    // country and network of this address
+    queryJson(`/block/range/${search}/32`, (block: IBlockInfo) => {
+        if (document.querySelector("#show ip").textContent === search.toString()) {
+            renderBlockDetails(block);
+        }
+    });
 }
-function showModalRange (search:IPv4Range) {
+
+function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = search.toString();
-    document.querySelector("#show .range").textContent = `${search.pIpStart} to ${search.pIpEnd} (${search.howMany} addresses)`;
+    document.querySelector("#show ip").textContent = block.cidr;
+    document.querySelector("#show .range").textContent =
+        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} ${block.count === 1 ? "address" : "addresses"})`;
     document.querySelector("#show .whois").textContent = "";
+    renderBlockDetails(block);
+}
+
+function formatShare(share: number): string {
+    if (share >= 0.9995) {
+        return "100%";
+    }
+    if (share < 0.001) {
+        return "<0.1%";
+    }
+    return (Math.round(share * 1000) / 10) + "%";
+}
+
+/** Build the details with textContent only: names come from external data. */
+function renderBlockDetails(block: IBlockInfo) {
+    const container: HTMLElement = document.querySelector("#show .block-details");
+    container.textContent = "";
+    if (!block) {
+        return;
+    }
+
+    const section = (title: string): HTMLElement => {
+        const div = document.createElement("div");
+        div.className = "detail";
+        const h = document.createElement("h3");
+        h.textContent = title;
+        div.appendChild(h);
+        container.appendChild(div);
+        return div;
+    };
+
+    const shareList = (parent: HTMLElement, items: IShare[], total: number, label: string) => {
+        const ul = document.createElement("ul");
+        for (const item of items) {
+            const li = document.createElement("li");
+            li.style.setProperty("--share", String(Math.max(item.share, 0.005)));
+            const name = document.createElement("span");
+            name.className = "name";
+            name.textContent = item.name;
+            const value = document.createElement("span");
+            value.className = "value";
+            value.textContent = formatShare(item.share);
+            li.appendChild(name);
+            li.appendChild(value);
+            ul.appendChild(li);
+        }
+        parent.appendChild(ul);
+        if (total > items.length) {
+            const more = document.createElement("p");
+            more.className = "more";
+            more.textContent = `+ ${total - items.length} more ${label}`;
+            parent.appendChild(more);
+        }
+    };
+
+    if (block.registries && block.registries.length > 1) {
+        shareList(section("Registries"), block.registries, block.registries.length, "");
+    } else {
+        const p = document.createElement("p");
+        p.textContent = block.rir || (block.registries && block.registries[0] ? block.registries[0].name : "Unknown");
+        section("Registry").appendChild(p);
+    }
+
+    if (block.designations && block.designations.length) {
+        const p = document.createElement("p");
+        p.textContent = block.designations.join(", ");
+        section(block.designations.length > 1 ? "IANA designations" : "IANA designation").appendChild(p);
+    }
+
+    if (block.countries && block.countries.length) {
+        shareList(section(block.countryTotal > 1 ? "Countries" : "Country"), block.countries, block.countryTotal, "countries");
+    }
+
+    if (block.asns && block.asns.length) {
+        shareList(section(block.asnTotal > 1 ? "Networks (ASN)" : "Network (ASN)"), block.asns, block.asnTotal, "networks");
+    }
 }
 
 

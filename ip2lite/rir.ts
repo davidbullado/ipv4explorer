@@ -82,10 +82,22 @@ export function loadRIR(file: string): boolean {
  * Returns null when no RIR table is loaded, "" for IANA (reserved) space.
  */
 export function getRIR(ipStart: number, ipEnd: number): string {
+    const shares = getRIRShares(ipStart, ipEnd);
+    if (!shares || shares.length === 0) {
+        return null;
+    }
+    // ties keep the registry order (sort is stable)
+    return shares[0].name === "Reserved" ? "" : shares[0].name;
+}
+
+/**
+ * Share of each registry between ipStart and ipEnd (inclusive), largest first.
+ * Returns null when no RIR table is loaded. IANA space is named "Reserved".
+ */
+export function getRIRShares(ipStart: number, ipEnd: number): { name: string, count: number }[] {
     if (!table || table.start.length === 0) {
         return null;
     }
-    // first range ending at or after ipStart
     let lo = 0;
     let hi = table.end.length - 1;
     while (lo <= hi) {
@@ -96,17 +108,15 @@ export function getRIR(ipStart: number, ipEnd: number): string {
             hi = mid - 1;
         }
     }
+    // first range ending at or after ipStart, then every range overlapping the block
     const count = new Array(RIR_NAMES.length).fill(0);
     for (let i = lo; i < table.start.length && table.start[i] <= ipEnd; i++) {
         count[table.code[i]] += Math.min(table.end[i], ipEnd) - Math.max(table.start[i], ipStart) + 1;
     }
-    let best = 0;
-    for (let c = 1; c < count.length; c++) {
-        if (count[c] > count[best]) {
-            best = c;
-        }
-    }
-    return count[best] > 0 ? RIR_NAMES[best] : null;
+    return count
+        .map((c, code) => ({ name: RIR_NAMES[code] || "Reserved", count: c }))
+        .filter((r) => r.count > 0)
+        .sort((a, b) => b.count - a.count);
 }
 
 export function getRIRWhoisHost(rir: string): string {
