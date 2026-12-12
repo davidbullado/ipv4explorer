@@ -488,3 +488,11 @@ a {
     color: #888;
     font-size: 0.78rem;
 }
+
+/* above the Leaflet controls (z-index 1000), e.g. the legend on phones */
+#show {
+    z-index: 1100;
+}
+#show.full {
+    z-index: 1500;
+}
