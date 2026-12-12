@@ -13,8 +13,14 @@
 set -euo pipefail
 
 HOST="${DEPLOY_HOST:-ipv4explorer}"
-SETUP_URL="https://raw.githubusercontent.com/davidbullado/ipv4explorer/production/deploy/setup-droplet.sh"
+REPO_RAW="https://raw.githubusercontent.com/davidbullado/ipv4explorer"
 
-echo "==> Deploying production on $HOST"
+# the setup script of the exact commit on GitHub: the branch URL is cached for
+# a few minutes and could serve the previous version right after a push
+COMMIT="$(git ls-remote https://github.com/davidbullado/ipv4explorer.git refs/heads/production | cut -f1)"
+[ -n "$COMMIT" ] || { echo "Cannot find the production branch on GitHub"; exit 1; }
+SETUP_URL="$REPO_RAW/$COMMIT/deploy/setup-droplet.sh"
+
+echo "==> Deploying production ${COMMIT:0:7} on $HOST"
 ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST" \
   "curl -fsSL '$SETUP_URL' -o setup.sh && bash setup.sh"
