@@ -663,6 +663,7 @@ function clearHighlight() {
     highlightBlocks_ = [];
     // the map gets its colors back
     mymap.getContainer().classList.remove("highlighting");
+    document.getElementById("highlight-chip").hidden = true;
 }
 
 /**
@@ -778,14 +779,29 @@ function showNetworkList(q: string, results: IASNGroup[]) {
 }
 
 /** highlight the blocks, fit the map to them, unless the view is kept */
-function highlightBlocks(blocks: [number, number][]) {
+function highlightBlocks(blocks: [number, number][], label: string) {
     clearSelection();
     clearHighlight();
     highlightBlocks_ = blocks;
     const area = drawHighlight();
+    // a label under the search bar says what is highlighted, with a way out
+    const chip: HTMLElement = document.getElementById("highlight-chip");
+    chip.querySelector(".highlight-label").textContent = label;
+    chip.hidden = false;
     if (area && !keepView) {
         mymap.fitBounds(area, { padding: [40, 40], maxZoom: 14 });
     }
+}
+
+/** leave the network search: map colors back, panel closed, search and address cleared */
+function exitSearch() {
+    clearHighlight();
+    clearSelection();
+    (document.querySelector("#search input") as HTMLInputElement).value = "";
+    const queryParams: URLSearchParams = getQueryParams();
+    queryParams.delete("ip");
+    queryParams.set("zoom", mymap.getZoom().toString());
+    setQueryParams(queryParams);
 }
 
 /** addresses, largest blocks and "Remove the highlight", common to both panels */
@@ -814,17 +830,14 @@ function renderHighlightDetails(container: HTMLElement, info: { count: number, r
     clear.type = "button";
     clear.className = "btn";
     clear.textContent = "Remove the highlight";
-    clear.addEventListener("click", () => {
-        clearHighlight();
-        document.getElementById("show").className = "off";
-    });
+    clear.addEventListener("click", exitSearch);
     container.appendChild(clear);
 }
 
 /** highlight every block of a network, and describe it in the panel */
 function showNetwork(asn: number, back: IBack = null) {
     queryJson(`/search/asn/${asn}`, (net: IASNBlocks) => {
-        highlightBlocks(net.blocks);
+        highlightBlocks(net.blocks, `${net.name} (AS${net.asn})`);
         updateQueryParamIp("AS" + net.asn);
         const container = showPanelText(net.name);
         addBackButton(container, back);
@@ -838,7 +851,7 @@ function showNetwork(asn: number, back: IBack = null) {
 /** highlight the blocks of every network with this name (e.g. 167 for the US DoD) */
 function showNetworkName(name: string, back: IBack = null) {
     queryJson(`/search/name?n=${encodeURIComponent(name)}`, (net: INameBlocks) => {
-        highlightBlocks(net.blocks);
+        highlightBlocks(net.blocks, `${net.name} (${net.networks.length} networks)`);
         updateQueryParamIp("name:" + net.name);
         const container = showPanelText(net.name);
         addBackButton(container, back);
@@ -1100,6 +1113,8 @@ export function closeAbout() {
 document.addEventListener("keydown", (e: KeyboardEvent) => {
     if (e.key === "Escape" && !aboutElement.hidden) {
         closeAbout();
+    } else if (e.key === "Escape" && highlight) {
+        exitSearch();
     }
 });
 aboutElement.addEventListener("click", (e: MouseEvent) => {
@@ -1117,6 +1132,7 @@ const clickActions: { [name: string]: (el: HTMLElement) => void } = {
     whoisExpandClick: () => whoisExpandClick(),
     whoisCopyClick: () => whoisCopyClick(),
     closePanel: () => { document.getElementById("show").className = "off"; },
+    exitSearch: () => exitSearch(),
     // switch the layout: the page reloads, its URL keeps the selection
     setCurve: (el) => {
         const value: Curve = el.getAttribute("data-curve") === "hilbert" ? "hilbert" : "z";
