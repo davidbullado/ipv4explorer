@@ -136,7 +136,7 @@ export class IPv4 {
     static newIPv4FromRange(s:string): IPv4[] {
 
         let ipReg: string = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
-        let fullReg: string = "^(" + ipReg + "\." + ipReg + "\." + ipReg + "\." + ipReg + ")/([0-9]{1,2})$";
+        let fullReg: string = "^(" + ipReg + "\\." + ipReg + "\\." + ipReg + "\\." + ipReg + ")/([0-9]{1,2})$";
 
         let regExpExecArray = (new RegExp(fullReg)).exec(s);
         if (regExpExecArray) {
@@ -204,7 +204,7 @@ export class IPv4Range {
 
     static newIPv4RangeFromString(s:string): IPv4Range {
         let ipReg: string = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
-        let fullReg: string = "^(" + ipReg + "\." + ipReg + "\." + ipReg + "\." + ipReg + ")/([0-9]{1,2})$";
+        let fullReg: string = "^(" + ipReg + "\\." + ipReg + "\\." + ipReg + "\\." + ipReg + ")/([0-9]{1,2})$";
 
         let regExpExecArray = (new RegExp(fullReg)).exec(s);
         if (regExpExecArray) {

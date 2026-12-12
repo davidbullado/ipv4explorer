@@ -82,6 +82,14 @@ app.get('/health', (req, res) => {
     res.status(stale ? 503 : 200).json({ status: stale ? 'stale data' : 'ok', sources });
 });
 
+// absolute address of the page, for link previews (Open Graph)
+app.use((req, res, next) => {
+    const proto = req.secure || req.header('x-forwarded-proto') === 'https' ? 'https' : 'http';
+    res.locals.siteUrl = proto + '://' + req.get('host');
+    res.locals.pageUrl = res.locals.siteUrl + req.originalUrl;
+    next();
+});
+
 app.use('/', routes);
 app.use('/tiles', tiles);
 // each whois query runs a process and queries a registry: limited per
