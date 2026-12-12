@@ -469,15 +469,30 @@ const FLAG_RATIO = 4 / 3;
 // rough average glyph width of the tile font, to place a flag after a text
 const CHAR_WIDTH = 0.5;
 
-/** wrap a text in at most maxLines lines, with "…" when it is cut */
+/**
+ * Wrap a text in lines of at most maxChars characters (a single longer word
+ * keeps its own line), at most maxLines lines, with "…" when it is cut.
+ */
 function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
-  let lines = splitTextMultipleLines(text, maxChars);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter((w) => w.length)) {
+    if (line && (line + " " + word).length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? line + " " + word : word;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
   if (lines.length > maxLines) {
-    lines = lines.slice(0, maxLines);
     let last = lines[maxLines - 1];
     if (last.length > maxChars - 1) {
       last = last.slice(0, maxChars - 1);
     }
+    lines.length = maxLines;
     lines[maxLines - 1] = last.replace(/\s+$/, "") + "…";
   }
   return lines;
@@ -491,6 +506,13 @@ function textLines(lines: string[], firstY: number, lineHeight: number, fontSize
                    color: string, flagCode: string = null, opacity: number = 1): string {
   let svg = "";
   const flag = flagCode && getFlagDataUri(flagCode) ? flagCode.toLowerCase() : null;
+  // keep every line inside the tile: shrink the font if the widest one is too long
+  const MAX_WIDTH = 230;
+  const widest = Math.max(0, ...lines.map((l, i) =>
+    l.length * CHAR_WIDTH + (flag && i === lines.length - 1 ? 0.4 + 0.95 * FLAG_RATIO : 0)));
+  if (widest * fontSize > MAX_WIDTH) {
+    fontSize = Math.floor(MAX_WIDTH / widest);
+  }
   lines.forEach((line, i) => {
     const y = firstY + i * lineHeight;
     const attrs = `font-size="${fontSize}" fill="${color}"` + (opacity < 1 ? ` fill-opacity="${opacity}"` : "");
