@@ -354,9 +354,7 @@ function showModal (search:IPv4) {
 
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
-    setPanelTitle(block.count === 1 ? block.start
-        : `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} addresses)`,
-        blockLabel(block));
+    setPanelTitle(block.count === 1 ? block.start : `${block.start} to ${block.end}`, blockLabel(block));
     document.querySelector("#show .whois").textContent = "";
     renderBlockDetails(block);
 }
@@ -427,6 +425,9 @@ function renderBlockDetails(block: IBlockInfo) {
         const p = document.createElement("p");
         p.textContent = block.cidr;
         section("Range").appendChild(p);
+        const count = document.createElement("p");
+        count.textContent = block.count.toLocaleString("en-US");
+        section("Addresses").appendChild(count);
     }
 
     if (block.registries && block.registries.length > 1) {
