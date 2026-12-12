@@ -296,7 +296,10 @@ mymap.on('zoomend', function() {
 
 
 window.onload = function () {
-    if (initialRange) {
+    if (/^AS[0-9]{1,10}$/i.test(initialSelection)) {
+        // a network from a shared link (@ip=AS15169): highlight its blocks
+        showNetwork(Number(initialSelection.slice(2)));
+    } else if (initialRange) {
         // a block in the URL: show and select it
         const latlng: L.LatLng = getLatLng(mymap, castLPoint(initialRange.pIpStart.pPoint), 0.5);
         mymap.setView(latlng, initZoomLevel);
@@ -525,13 +528,184 @@ function renderBlockDetails(block: IBlockInfo) {
 }
 
 
+interface IASNSummary {
+    asn: number;
+    name: string;
+    count: number;
+    ranges: number;
+}
+
+interface IASNBlocks extends IASNSummary {
+    blocks: [number, number][];
+    truncated: boolean;
+    largest: string[];
+}
+
+// blocks of the network found by the search, drawn on a canvas (thousands of them)
+let highlight: L.FeatureGroup = null;
+const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
+
+function clearHighlight() {
+    highlight && mymap.removeLayer(highlight);
+    highlight = null;
+}
+
+/** the panel shows a network or a list of networks: no whois buttons */
+function showPanelText(title: string) {
+    document.getElementById("show").className = "mini";
+    setPanelTitle(title, "");
+    resetWhois();
+    (document.querySelector("#show .menu") as HTMLElement).hidden = true;
+    const container: HTMLElement = document.querySelector("#show .block-details");
+    container.textContent = "";
+    return container;
+}
+
+function detailSection(container: HTMLElement, title: string): HTMLElement {
+    const div = document.createElement("div");
+    div.className = "detail";
+    const h = document.createElement("h3");
+    h.textContent = title;
+    div.appendChild(h);
+    container.appendChild(div);
+    return div;
+}
+
+function formatCount(n: number): string {
+    return n.toLocaleString("en-US") + (n === 1 ? " address" : " addresses");
+}
+
+/** search networks by number ("AS15169") or name ("google") */
+function searchNetworks(q: string) {
+    queryJson(`/search/asn?q=${encodeURIComponent(q)}`, (resp: { results: IASNSummary[] }) => {
+        const results = resp.results;
+        if (!results.length) {
+            showNotice(`No IP address, domain or network matches "${q}".`);
+        } else if (results.length === 1) {
+            showNetwork(results[0].asn);
+        } else {
+            showNetworkList(q, results);
+        }
+    });
+}
+
+function showNetworkList(q: string, results: IASNSummary[]) {
+    const container = showPanelText(`Networks matching "${q}"`);
+    const ul = document.createElement("ul");
+    ul.className = "net-list";
+    for (const r of results) {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = r.name;
+        const value = document.createElement("span");
+        value.className = "value";
+        value.textContent = `AS${r.asn} · ${formatCount(r.count)}`;
+        button.appendChild(name);
+        button.appendChild(value);
+        button.addEventListener("click", () => showNetwork(r.asn));
+        li.appendChild(button);
+        ul.appendChild(li);
+    }
+    detailSection(container, results.length >= 20 ? "Largest 20 networks" : `${results.length} networks`).appendChild(ul);
+}
+
+/** highlight every block of a network, and describe it in the panel */
+function showNetwork(asn: number) {
+    queryJson(`/search/asn/${asn}`, (net: IASNBlocks) => {
+        clearSelection();
+        clearHighlight();
+        highlight = L.featureGroup();
+        for (const [start, prefix] of net.blocks) {
+            const first = new IPv4(start);
+            const last = new IPv4(start + Math.pow(2, 32 - prefix) - 1);
+            const bounds = new LatLngBounds(
+                getLatLng(mymap, castLPoint(first.pPoint), 0),
+                getLatLng(mymap, castLPoint(last.pPoint), 1));
+            // a stroke keeps the smallest blocks visible when zoomed out
+            L.rectangle(bounds, { renderer: highlightRenderer, color: "#00337f", weight: 1.5,
+                fillColor: "#00d4ff", fillOpacity: 0.55, interactive: false }).addTo(highlight);
+        }
+        highlight.addTo(mymap);
+        if (net.blocks.length) {
+            mymap.fitBounds(highlight.getBounds(), { padding: [40, 40], maxZoom: 14 });
+        }
+        updateQueryParamIp("AS" + net.asn);
+
+        const container = showPanelText(net.name);
+        const p = document.createElement("p");
+        p.textContent = `AS${net.asn}`;
+        detailSection(container, "Network (ASN)").appendChild(p);
+        const count = document.createElement("p");
+        count.textContent = `${formatCount(net.count)} in ${net.ranges.toLocaleString("en-US")} `
+            + (net.ranges === 1 ? "range" : "ranges");
+        detailSection(container, "Addresses").appendChild(count);
+        if (net.truncated) {
+            const more = document.createElement("p");
+            more.className = "more";
+            more.textContent = `Only the first ${net.blocks.length.toLocaleString("en-US")} blocks are drawn.`;
+            container.lastElementChild.appendChild(more);
+        }
+        const ul = document.createElement("ul");
+        ul.className = "net-list";
+        for (const cidr of net.largest) {
+            const li = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            const name = document.createElement("span");
+            name.className = "name";
+            name.textContent = cidr;
+            button.appendChild(name);
+            const [ip, prefix] = cidr.split("/");
+            const value = document.createElement("span");
+            value.className = "value";
+            value.textContent = formatCount(Math.pow(2, 32 - Number(prefix)));
+            button.appendChild(value);
+            button.addEventListener("click", () => selectRange(ip, Number(prefix)));
+            li.appendChild(button);
+            ul.appendChild(li);
+        }
+        detailSection(container, net.largest.length > 1 ? "Largest blocks" : "Block").appendChild(ul);
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "btn";
+        clear.textContent = "Remove the highlight";
+        clear.addEventListener("click", () => {
+            clearHighlight();
+            document.getElementById("show").className = "off";
+        });
+        container.appendChild(clear);
+    });
+}
+
+/** select a block given as address and prefix, and show it */
+function selectRange(ip: string, prefix: number) {
+    queryJson(`/block/range/${ip}/${prefix}`, (block: IBlockInfo) => {
+        clearSelection();
+        selectBlock(block);
+        const start = IPv4.newIPv4FromString(block.start);
+        const end = IPv4.newIPv4FromString(block.end);
+        mymap.fitBounds(new LatLngBounds(
+            getLatLng(mymap, castLPoint(start.pPoint), 0),
+            getLatLng(mymap, castLPoint(end.pPoint), 1)), { padding: [60, 60], maxZoom: 16 });
+    });
+}
+
 export function addMarkerForIP ( searchString:string ) {
+    searchString = (searchString || "").trim();
+    const cidrMatch = /^([0-9.]+)\/([0-9]{1,2})$/.exec(searchString);
 
-    let ipReg: string = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
-    let fullReg: string = "^" + ipReg + "\." + ipReg + "\." + ipReg + "\." + ipReg + "$";
-    let nsReg: string = "^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$";
+    // regular expression literals: in a string, "\." would become "." (any character)
+    const ipPart: string = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
+    const fullReg: RegExp = new RegExp("^" + ipPart + "\\." + ipPart + "\\." + ipPart + "\\." + ipPart + "$");
+    const nsReg: RegExp = /^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$/;
 
-    if ((new RegExp(fullReg)).test(searchString)) {
+    if (cidrMatch && fullReg.test(cidrMatch[1]) && Number(cidrMatch[2]) <= 32) {
+        // a block, e.g. 8.8.0.0/16
+        selectRange(cidrMatch[1], Number(cidrMatch[2]));
+    } else if (fullReg.test(searchString)) {
         let ipString = searchString;
         let ip: IPv4 = IPv4.newIPv4FromString(ipString);
         let latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
@@ -545,9 +719,14 @@ export function addMarkerForIP ( searchString:string ) {
             .setContent(ip.toString())
             .openOn(mymap);*/
         showModal(ip);
-    } else if ((new RegExp(nsReg)).test(searchString)) {
+    } else if (nsReg.test(searchString)) {
         let ns = searchString;
         queryNS(ns, function (ipString) {
+            if (!isIPv4(ipString)) {
+                // not a domain that resolves: maybe a network name ("Amazon.com")
+                searchNetworks(searchString);
+                return;
+            }
             let ip: IPv4 = IPv4.newIPv4FromString(ipString);
             let latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
             mymap.panTo(latlng);
@@ -560,8 +739,9 @@ export function addMarkerForIP ( searchString:string ) {
                 .openOn(mymap);*/
             showModal(ip);
         });
-    } else {
-
+    } else if (searchString) {
+        // a network: "AS15169" or part of its name
+        searchNetworks(searchString);
     }
 }
 
@@ -576,6 +756,7 @@ function setButton(selector: string, icon: string, label: string) {
 
 function resetWhois() {
     whoisState = "none";
+    (document.querySelector("#show .menu") as HTMLElement).hidden = false;
     document.querySelector("#show .whois").textContent = "";
     setButton("#show .whois-toggle", "fa-address-book", "whois");
     setButton("#show .whois-expand", "fa-expand", "Enlarge");

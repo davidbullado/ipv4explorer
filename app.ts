@@ -10,6 +10,7 @@ import whois from "./routes/whois";
 import nslookup from "./routes/nslookup";
 import info from "./routes/info";
 import block from "./routes/block";
+import search from "./routes/search";
 import { rateLimit, concurrencyLimit } from "./routes/limits";
 
 import { loadData } from "./ip2lite";
@@ -89,6 +90,7 @@ app.use('/whois', rateLimit(20, 60000), concurrencyLimit(4), whois);
 app.use('/nslookup', rateLimit(60, 60000), nslookup);
 app.use('/info', rateLimit(300, 60000), info);
 app.use('/block', rateLimit(300, 60000), block);
+app.use('/search', rateLimit(60, 60000), search);
 
 // catch 404 and forward to error handler
 app.use(function (req, res, next) {
