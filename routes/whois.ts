@@ -4,6 +4,7 @@ import whois = require('whois');
 import dns = require('dns');
 import { execFile } from 'child_process';
 import {IPv4} from "../ipv4";
+import {IPv4Range} from "../ipv4/ipv4";
 import {filterOnIpWhois} from "../build-tiles/ipDetails";
 import {IWhois} from "../ip2lite/ip2lite";
 import { getRIR, getRIRWhoisHost } from "../ip2lite/rir";
@@ -20,8 +21,12 @@ router.get("/:ip", (req: express.Request, res: express.Response) => {
     let ip = req.params.ip.replace('_-_','/');
 
     if (FULL_REG.test(ip)) {
-        let iprange = IPv4.newIPv4FromRange(ip);
-        if (iprange.length != 2) {
+        // standard CIDR notation: a.b.c.d/n is 2^(32-n) addresses
+        let iprange: IPv4[];
+        const cidr = IPv4Range.newIPv4RangeFromString(ip);
+        if (cidr) {
+            iprange = [cidr.pIpStart, cidr.pIpEnd];
+        } else {
             const myip = IPv4.newIPv4FromString(ip);
             iprange = [myip, myip];
         }

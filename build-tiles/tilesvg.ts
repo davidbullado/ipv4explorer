@@ -191,7 +191,7 @@ export function getXYTile (point) {
 
   return res;
 };
-function isTileInfoMoreThanOne (point) {
+export function isTileInfoMoreThanOne (point) {
   const ipTile: IPv4 = getIPFromXYZ(point.x,point.y,point.z);
   if (ipTile) {
       if ( point.z > 5 ) {

@@ -8,6 +8,7 @@ import tiles from "./routes/tiles";
 import whois from "./routes/whois";
 import nslookup from "./routes/nslookup";
 import info from "./routes/info";
+import block from "./routes/block";
 
 import { loadData } from "./ip2lite";
 import { AddressInfo } from 'net';
@@ -29,6 +30,7 @@ app.use('/tiles', tiles);
 app.use('/whois', whois);
 app.use('/nslookup', nslookup);
 app.use('/info', info);
+app.use('/block', block);
 
 // catch 404 and forward to error handler
 app.use(function (req, res, next) {

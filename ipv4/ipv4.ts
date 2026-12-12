@@ -199,7 +199,7 @@ export class IPv4Range {
     }
 
     get howMany(): number {
-        return Math.pow(2,32-this.range)-1;
+        return Math.pow(2,32-this.range);
     }
 
     static newIPv4RangeFromString(s:string): IPv4Range {

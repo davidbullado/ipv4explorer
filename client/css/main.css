@@ -415,3 +415,76 @@ a {
         width: calc(100vw - 120px);
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* Selected block details                                              */
+/* ------------------------------------------------------------------ */
+
+.info .range {
+    margin: 4px 0 6px;
+    color: #555;
+    font-size: 0.85rem;
+}
+
+.block-details {
+    max-height: 45vh;
+    overflow-y: auto;
+    font-size: 0.85rem;
+}
+
+/* the whois record needs the room */
+.full .block-details {
+    display: none;
+}
+
+.block-details .detail {
+    margin: 0 0 10px;
+}
+
+.block-details h3 {
+    margin: 0 0 3px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #888;
+}
+
+.block-details p {
+    margin: 0;
+}
+
+.block-details ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* a bar behind each line shows its share of the block */
+.block-details li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 2px 0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: linear-gradient(to right, rgba(0, 119, 182, 0.15) calc(var(--share) * 100%), transparent 0);
+}
+
+.block-details li .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.block-details li .value {
+    flex: none;
+    color: #555;
+    font-variant-numeric: tabular-nums;
+}
+
+.block-details .more {
+    margin-top: 2px;
+    color: #888;
+    font-size: 0.78rem;
+}
