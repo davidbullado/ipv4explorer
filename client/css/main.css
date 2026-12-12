@@ -496,3 +496,19 @@ a {
 #show.full {
     z-index: 1500;
 }
+
+/* country name, then its flag */
+.block-details li .label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.block-details li .flag {
+    flex: none;
+    width: 1.33em;
+    line-height: 1em;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}

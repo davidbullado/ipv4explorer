@@ -11,6 +11,7 @@ const TOP_ITEMS = 8;
 export interface IShare {
     name: string;
     share: number;   // 0..1, part of the block's addresses
+    code?: string;   // ISO 3166-1 alpha-2 country code, for countries
 }
 
 export interface IBlockInfo {
@@ -46,21 +47,23 @@ export function getDisplayedBlockZoom(x: number, y: number, z: number): number {
     return d;
 }
 
-/** Address count of each name in the ranges overlapping [start, end]. */
+/** Address count of each item in the ranges overlapping [start, end]. */
 function shares<T extends { ipRangeStart: IPv4, ipRangeEnd: IPv4 }>(
-        ranges: T[], start: number, end: number, name: (r: T) => string): { list: IShare[], total: number } {
-    const counts = new Map<string, number>();
+        ranges: T[], start: number, end: number, item: (r: T) => { name: string, code?: string }): { list: IShare[], total: number } {
+    const counts = new Map<string, IShare & { count: number }>();
     for (const r of ranges) {
         const overlap = Math.min(r.ipRangeEnd.pVal, end) - Math.max(r.ipRangeStart.pVal, start) + 1;
         if (overlap > 0) {
-            const n = name(r);
-            counts.set(n, (counts.get(n) || 0) + overlap);
+            const it = item(r);
+            const entry = counts.get(it.name) || { ...it, share: 0, count: 0 };
+            entry.count += overlap;
+            counts.set(it.name, entry);
         }
     }
     const size = end - start + 1;
-    const list = Array.from(counts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .map(([n, c]) => ({ name: n, share: c / size }));
+    const list: IShare[] = Array.from(counts.values())
+        .sort((a, b) => b.count - a.count)
+        .map(({ count, ...it }) => ({ ...it, share: count / size }));
     return { list: list.slice(0, TOP_ITEMS), total: list.length };
 }
 
@@ -73,9 +76,10 @@ export function getBlockInfo(start: IPv4, prefix: number): IBlockInfo {
     const designations = Array.from(new Set(filterOnIpWhois(start, end).map((w) => w.designation)));
     const registries = (getRIRShares(s, e) || []).map((r) => ({ name: r.name, share: r.count / (e - s + 1) }));
     const countries = shares(getCountriesRange(s, e), s, e,
-        (r) => r.countryCode === "-" ? "Unknown" : r.countryLabel + " (" + r.countryCode + ")");
+        (r) => r.countryCode === "-" ? { name: "Unknown" }
+            : { name: r.countryLabel + " (" + r.countryCode + ")", code: r.countryCode });
     const asns = shares(getASNsRange(s, e), s, e,
-        (r) => r.ASNName === "-" ? "No network announced" : r.ASNName);
+        (r) => ({ name: r.ASNName === "-" ? "No network announced" : r.ASNName }));
 
     return {
         cidr: start.toString() + "/" + prefix,

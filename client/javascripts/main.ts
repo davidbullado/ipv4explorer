@@ -84,16 +84,8 @@ function onMapClick(e: any):void {
 
     clearSelection();
 
-    if (mymap.getZoom() >= mymap.getMaxZoom()) {
-        // deepest zoom: one square is one address
-        const myip: IPv4 = IPv4.newIPv4FromPoint(mypoint);
-        marker = L.marker(e.latlng).addTo(mymap);
-        showModal(myip);
-        updateQueryParamIp(myip.toString());
-    } else {
-        // select the square drawn under the cursor
-        queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}`, selectBlock);
-    }
+    // select the square drawn under the cursor (a single address at the deepest zoom)
+    queryJson(`/block/${mypoint.x}/${mypoint.y}/${mymap.getZoom()}`, selectBlock);
 }
 
 function clearSelection() {
@@ -107,6 +99,7 @@ function clearSelection() {
 interface IShare {
     name: string;
     share: number;
+    code?: string;
 }
 
 interface IBlockInfo {
@@ -133,7 +126,12 @@ function selectBlock(block: IBlockInfo) {
         getLatLng(mymap, castLPoint(end.pPoint), 1));
     selection = L.rectangle(bounds, { color: "#ff7800", weight: 2, fillOpacity: 0.1 }).addTo(mymap);
     showModalBlock(block);
-    updateQueryParamIp(block.cidr);
+    updateQueryParamIp(blockLabel(block));
+}
+
+/** "a.b.c.d/n" for a block, just "a.b.c.d" for a single address */
+function blockLabel(block: IBlockInfo): string {
+    return block.count === 1 ? block.start : block.cidr;
 }
 
 function getQueryParams(): URLSearchParams {
@@ -278,9 +276,9 @@ function showModal (search:IPv4) {
 
 function showModalBlock (block: IBlockInfo) {
     document.getElementById("show").className = "mini";
-    document.querySelector("#show ip").textContent = block.cidr;
-    document.querySelector("#show .range").textContent =
-        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} ${block.count === 1 ? "address" : "addresses"})`;
+    document.querySelector("#show ip").textContent = blockLabel(block);
+    document.querySelector("#show .range").textContent = block.count === 1 ? "" :
+        `${block.start} to ${block.end} (${block.count.toLocaleString("en-US")} addresses)`;
     document.querySelector("#show .whois").textContent = "";
     renderBlockDetails(block);
 }
@@ -318,13 +316,23 @@ function renderBlockDetails(block: IBlockInfo) {
         for (const item of items) {
             const li = document.createElement("li");
             li.style.setProperty("--share", String(Math.max(item.share, 0.005)));
+            const label = document.createElement("span");
+            label.className = "label";
             const name = document.createElement("span");
             name.className = "name";
             name.textContent = item.name;
+            label.appendChild(name);
+            // country flag (flag-icons), only for a valid two-letter code
+            if (item.code && /^[A-Z]{2}$/.test(item.code)) {
+                const flag = document.createElement("span");
+                flag.className = "flag fi fi-" + item.code.toLowerCase();
+                flag.setAttribute("aria-hidden", "true");
+                label.appendChild(flag);
+            }
             const value = document.createElement("span");
             value.className = "value";
             value.textContent = formatShare(item.share);
-            li.appendChild(name);
+            li.appendChild(label);
             li.appendChild(value);
             ul.appendChild(li);
         }
