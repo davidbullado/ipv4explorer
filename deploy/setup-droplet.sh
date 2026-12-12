@@ -109,7 +109,8 @@ User=$APP_USER
 WorkingDirectory=$APP_DIR
 EnvironmentFile=$ENV_FILE
 ExecStart=$APP_DIR/refresh_ip2location.sh
-ExecStartPost=+/bin/systemctl restart ipv4explorer.service
+# restart even when a source failed: the other ones were refreshed
+ExecStopPost=+/bin/systemctl restart ipv4explorer.service
 EOF
 
 cat > /etc/systemd/system/ipv4explorer-refresh.timer <<EOF
@@ -244,6 +245,7 @@ for i in $(seq 1 30); do
 done
 curl -s -o /dev/null -w "Home page: HTTP %{http_code} (expected 200)\n" http://127.0.0.1/ || true
 curl -s -o /dev/null -w "Injection test /whois/1;1;1;1: HTTP %{http_code} (expected 204)\n" "http://127.0.0.1/whois/1;1;1;1" || true
+curl -s -o /dev/null -w "Data freshness /health: HTTP %{http_code} (200 = up to date, 503 = stale data)\n" http://127.0.0.1/health || true
 if [ -n "$V4_HOST" ]; then
   curl -s -m 10 -o /dev/null -w "IPv4 lookup https://$V4_HOST/ip: HTTP %{http_code} (expected 200)\n" "https://$V4_HOST/ip" || true
 fi

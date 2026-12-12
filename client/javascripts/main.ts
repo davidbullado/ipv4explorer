@@ -214,15 +214,16 @@ function query(ip, callback) {
         var resp = request.responseText;
         updateQueryParamIp(ip);
         callback(resp);
+      } else if (request.status === 429 || request.status === 503) {
+        // too many requests, or server busy: the answer explains it
+        callback(request.responseText);
       } else {
-        // We reached our target server, but it returned an error
-        console.log('We reached our target server, but it returned an error');
+        callback("The whois record could not be fetched (error " + request.status + ").");
       }
     };
     
     request.onerror = function() {
-      // There was a connection error of some sort
-      console.log('There was a connection error of some sort');
+      callback("The whois record could not be fetched (connection error).");
     };
     
     request.send();
@@ -739,5 +740,30 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
 aboutElement.addEventListener("click", (e: MouseEvent) => {
     if (e.target === aboutElement) {
         closeAbout();
+    }
+});
+
+// Buttons and the search field declare their action in data-ui: no inline
+// event handlers, so the Content-Security-Policy can forbid inline scripts
+const clickActions: { [name: string]: (el: HTMLElement) => void } = {
+    openAbout: () => openAbout(),
+    closeAbout: () => closeAbout(),
+    whoisClick: () => whoisClick(),
+    whoisExpandClick: () => whoisExpandClick(),
+    whoisCopyClick: () => whoisCopyClick(),
+    closePanel: () => { document.getElementById("show").className = "off"; },
+    closeNotice: (el) => { (el.parentNode as HTMLElement).hidden = true; },
+};
+document.addEventListener("click", (e) => {
+    const el = (e.target as HTMLElement).closest ? (e.target as HTMLElement).closest("[data-ui]") as HTMLElement : null;
+    const action = el && clickActions[el.getAttribute("data-ui")];
+    if (action) {
+        action(el);
+    }
+});
+document.addEventListener("change", (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el && el.getAttribute && el.getAttribute("data-ui") === "search") {
+        addMarkerForIP(el.value);
     }
 });

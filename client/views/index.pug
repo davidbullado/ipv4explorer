@@ -2,7 +2,7 @@ extends layout
 
 block content
   div#search
-    input(type='text' onchange='ui.addMarkerForIP(this.value)' placeholder="Search any IP or domain name")
+    input(type='text' data-ui='search' placeholder="Search any IP or domain name")
   div.hidden
     div#ip=myip
     div#zoomlevel=zoomlevel
@@ -10,7 +10,7 @@ block content
   div#mapid
   div#notice(role='status' hidden)
     span.notice-text
-    button.notice-close(type='button' aria-label='Close' onclick='this.parentNode.hidden = true') ×
+    button.notice-close(type='button' aria-label='Close' data-ui='closeNotice') ×
   include toolbar.pug
   include legend.pug
   include about.pug

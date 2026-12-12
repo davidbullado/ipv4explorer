@@ -4,6 +4,7 @@ import express = require('express');
 
 import fs = require("fs");
 import { loadRIR } from "./rir";
+import { recordDataDates } from "./dataInfo";
 
 export interface IDataIP {
     ipRangeStart: IPv4;
@@ -113,6 +114,7 @@ export function loadData() {
     console.log("csvParse: ok");
 
     loadRIR("./nro-ipv4.txt");
+    recordDataDates();
 
 }
 

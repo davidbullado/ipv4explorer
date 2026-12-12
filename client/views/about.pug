@@ -5,7 +5,7 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
       a.about-github(href='https://github.com/davidbullado/ipv4explorer' target='_blank' rel='noopener' title='Source code on GitHub')
         i.fa.fa-github(aria-hidden='true')
         |  GitHub
-      button.about-close(type='button' onclick='ui.closeAbout()' aria-label='Close') ×
+      button.about-close(type='button' data-ui='closeAbout' aria-label='Close') ×
     div.about-content
       p.lead
         | An IPv4 address is a 32-bit number, so there are exactly 4,294,967,296 of them.
@@ -112,18 +112,19 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
       ul
         li
           a(href='https://www.iana.org/assignments/ipv4-address-space/' target='_blank' rel='noopener') IANA IPv4 Address Space Registry
-          | : designation of each /8.
+          | : designation of each /8 (downloaded #{dataDates[2]}).
         li
           a(href='https://www.nro.net/about/rirs/statistics/' target='_blank' rel='noopener') NRO delegated statistics
-          | : the registry of every allocated range, published daily by the five RIRs. It follows transfers between registries.
+          | : the registry of every allocated range, published daily by the five RIRs. It follows transfers between registries
+          | (downloaded #{dataDates[3]}).
         li
           a(href='https://lite.ip2location.com' target='_blank' rel='noopener') IP2Location LITE
           |  (DB1 and ASN databases): country and network of each address, licensed under
           |
           a(href='https://creativecommons.org/licenses/by-sa/4.0/' target='_blank' rel='noopener') CC BY-SA 4.0
-          | .
+          | . Released monthly; the version shown dates from #{dataDates[0]}.
         li WHOIS records are fetched live from the registries when you click the whois button.
-      p All datasets are refreshed every day.
+      p The server checks every day for new versions of these datasets.
       p
         | This site or product includes IP2Location LITE data available from
         |

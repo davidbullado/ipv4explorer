@@ -5,6 +5,8 @@
 # then exits with an error, after trying every source.
 # IP2Location allows 5 downloads per file and per 24 hours: after a failure, the
 # file is not tried again for 12 hours (deploys run this script too).
+# Downloaded files keep their download date (not the server's), so that "older
+# than 2 days" means "downloaded more than 2 days ago".
 set -u
 
 cd "$(dirname "$0")"
@@ -43,7 +45,7 @@ refresh_ip2location() {
     FAILED=1
   elif needs_refresh "$file"; then
     echo "Downloading $file"
-    if wget -q -O "$file.tmp" "https://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=${code}" \
+    if wget -q --no-use-server-timestamps -O "$file.tmp" "https://www.ip2location.com/download/?token=${IP2LOCATION_TOKEN}&file=${code}" \
         && unzip -tq "$file.tmp" > /dev/null 2>&1 && unzip -oq "$file.tmp"; then
       mv "$file.tmp" "$file"
       rm -f "$file.failed"
@@ -62,7 +64,7 @@ refresh_ip2location DBASNLITE.zip DBASNLITE
 FILE=ipv4-address-space.csv
 if needs_refresh "$FILE"; then
   echo "Downloading $FILE"
-  if wget -q -O "$FILE.tmp" https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv \
+  if wget -q --no-use-server-timestamps -O "$FILE.tmp" https://www.iana.org/assignments/ipv4-address-space/ipv4-address-space.csv \
       && head -1 "$FILE.tmp" | grep -q '^Prefix,'; then
     mv "$FILE.tmp" "$FILE"
     cp -f "$FILE" build-tiles/ipv4-address-space.csv
@@ -77,7 +79,7 @@ fi
 FILE=nro-ipv4.txt
 if needs_refresh "$FILE"; then
   echo "Downloading NRO delegated stats"
-  if wget -q -O nro-delegated-stats.tmp https://ftp.ripe.net/pub/stats/ripencc/nro-stats/latest/nro-delegated-stats \
+  if wget -q --no-use-server-timestamps -O nro-delegated-stats.tmp https://ftp.ripe.net/pub/stats/ripencc/nro-stats/latest/nro-delegated-stats \
       && awk -F'|' '$3 == "ipv4"' nro-delegated-stats.tmp > "$FILE.tmp" && [ -s "$FILE.tmp" ]; then
     mv "$FILE.tmp" "$FILE"
   else
