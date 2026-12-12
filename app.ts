@@ -5,7 +5,7 @@ import fs = require('fs');
 import crypto = require('crypto');
 
 import routes from "./routes/index";
-import tiles from "./routes/tiles";
+import tiles, { computeTileVersion, setTileVersion } from "./routes/tiles";
 import whois from "./routes/whois";
 import nslookup from "./routes/nslookup";
 import info from "./routes/info";
@@ -36,6 +36,8 @@ app.locals.assetVersion = fs.existsSync(bundleFile)
     ? crypto.createHash('sha1').update(fs.readFileSync(bundleFile)).digest('hex').slice(0, 12)
     : String(Date.now());
 app.locals.dataDates = getDataSources().map((s) => formatDate(s.date));
+app.locals.tileVersion = computeTileVersion(getDataSources().map((s) => s.date));
+setTileVersion(app.locals.tileVersion);
 app.locals.ipv4Lookup = /^https:\/\/[a-zA-Z0-9.-]+\/ip$/.test(ipv4Lookup) ? ipv4Lookup : "";
 
 // security headers: the page only runs its own bundle (no inline script), and

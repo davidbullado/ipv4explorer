@@ -20,7 +20,9 @@ let myip: IPv4 = initialRange ? initialRange.pIpStart
     : isIPv4(initialSelection) ? IPv4.newIPv4FromString(initialSelection) : new IPv4(0);
 let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 2;
 
-L.tileLayer("/tiles/{z}/{x}/{y}", {
+// the version changes with the data: tiles can be cached until then
+const tileVersion: string = encodeURIComponent(document.getElementById("tileversion").textContent.trim());
+L.tileLayer("/tiles/{z}/{x}/{y}.svg?v=" + tileVersion, {
 	maxZoom: 16,
 	// required credit for the IP2Location LITE data (CC BY-SA 4.0)
 	attribution: 'Data: <a href="https://lite.ip2location.com" target="_blank" rel="noopener">IP2Location LITE</a>',
