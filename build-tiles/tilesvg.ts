@@ -26,7 +26,7 @@ function getColorFromWhois ({whois, designation}) {
       fillRect="#FF9F1C";
       break;
     case 'LACNIC':
-      fillRect="#FFFCF2";
+      fillRect="#2F80ED";
       break;
     default:
      fillRect="#FFFFFF";
