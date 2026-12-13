@@ -203,148 +203,45 @@ function compareTiles (tile1, tile2) {
   return tile1.desc === tile2.desc && tile1.whois === tile2.whois ;
 };
 
+/**
+ * Square off the corners shared with the same block. A corner is filled only
+ * when both neighbours along it (side and top/bottom) belong to the block:
+ * L-shaped blocks get crisp inner corners. Tiles touching only by a corner
+ * are not joined: the diagonal bridges (and the black curves and triangles
+ * that patched them) drew stray shapes into the neighbouring tiles.
+ */
 function genJoin(myNeighborsEquals, nbEqualsBtwThem, fillRect) {
+  const eq = myNeighborsEquals;
   let join = "";
-  // left top
-  if (myNeighborsEquals[0][0] ||  ( myNeighborsEquals[1][0] && myNeighborsEquals[0][1] )){
-    join += `
-    <rect x="0" y="0" width="18" height="18" fill="${fillRect}" />
-    `
-    // if not equal left
-    if (!myNeighborsEquals[1][0]){
+  // [row, column] of the two neighbours along each corner, and the corner square
+  const corners: [number[], number[], number, number][] = [
+    [[1, 0], [0, 1], 0, 0],      // top left
+    [[0, 1], [1, 2], 238, 0],    // top right
+    [[1, 2], [2, 1], 238, 238],  // bottom right
+    [[2, 1], [1, 0], 0, 238],    // bottom left
+  ];
+  for (const [a, b, x, y] of corners) {
+    if (eq[a[0]][a[1]] && eq[b[0]][b[1]]) {
       join += `
-      <circle cx="-18" cy="18" r="21" />
-      `
-    }
-    // if not equal top
-    if (!myNeighborsEquals[0][1]){
-      join += `
-      <circle cx="18" cy="-18" r="21" />
-      `
-    }
-
-  }
-
-  
-  // right bottom
-  if (myNeighborsEquals[2][2] || ( myNeighborsEquals[1][2] && myNeighborsEquals[2][1] ) ){
-    join += `
-    <rect x="238" y="238" width="18" height="18" fill="${fillRect}" />
-    `
-    // if not equal with rigth
-    if (!myNeighborsEquals[1][2]) {
-      join += `
-      <circle cx="274" cy="238" r="21" />
-      `
-    }
-    // if not equal with bottom
-    if (!myNeighborsEquals[2][1]) {
-      join += `
-      <circle cx="238" cy="274" r="21" />
-      `
-    }
-
-  }
-
-  // if current tile equals its top right neighbor,
-  if (myNeighborsEquals[0][2] || ( myNeighborsEquals[0][1] && myNeighborsEquals[1][2] )) {
-    join += `
-    <rect x="238" y="0" width="18" height="18" fill="${fillRect}" />
-    `
-    // if not equal top
-    if (!myNeighborsEquals[0][1]){
-      join += `
-      <circle cx="238" cy="-18" r="21" />
-      `
-    }
-    // if not equal right
-    if (!myNeighborsEquals[1][2]){
-      join += `
-      <circle cx="274" cy="18" r="21" />
-      `
-    }
-  }
-
-  // bottom left (or tile bottom and left equal)
-  if (myNeighborsEquals[2][0] || ( myNeighborsEquals[2][1] && myNeighborsEquals[1][0] )) {
-    join += `
-    <rect x="0" y="238" width="18" height="18" fill="${fillRect}" />
-    `
-    // if not equal bottom
-    if(!myNeighborsEquals[2][1]){
-      join += `
-      <circle cx="18" cy="274" r="21" />
-      `
-    }
-    // if not equal left
-    if (!myNeighborsEquals[1][0]){
-      join += `
-      <circle cx="-18" cy="238" r="21" />
-      `
-    }
-    
-  }
-
-  if (!( myNeighborsEquals[1][0] && myNeighborsEquals[0][1] )){
-    // Left top
-    if (!myNeighborsEquals[0][0] && nbEqualsBtwThem.topLeft) {
-      join += `
-      <polygon points="0,0 6,0 0,6" fill="${getColorFromWhois(nbEqualsBtwThem.topLeft)}" />
-      `
-    }
-  }
-
-  if (!( myNeighborsEquals[1][2] && myNeighborsEquals[2][1] )) {
-    // Right bottom
-    if (!myNeighborsEquals[2][2] && nbEqualsBtwThem.botRight) {
-      join += `
-      <polygon points="256,256 250,256 256,250" fill="${getColorFromWhois(nbEqualsBtwThem.botRight)}" />
-      `
-    }
-  }
-    // . . .  
-    // = = . not ? (because a rect fill it)
-    // . = .  
-  if (!(myNeighborsEquals[2][1] && myNeighborsEquals[1][0])){
-    // . . .          . . .
-    // . = . ?   &&   = . . ?
-    // = . .          . = .
-    // cross : patch with triangle
-    if (myNeighborsEquals[2][0] && nbEqualsBtwThem.botLeft ) {
-      join += `
-      <polygon points="0,256 0,250 6,256" fill="${getColorFromWhois(nbEqualsBtwThem.botLeft)}" />
-      `
-    } else {
-      //  . . .
-      //  = . . ?
-      //  . = .
-      // Trace a curve
-      if (nbEqualsBtwThem.botLeft ) {
-        join += `
-        <rect x="0" y="250" width="6" height="6" fill="${getColorFromWhois(nbEqualsBtwThem.botLeft)}" />
-        <circle cx="18" cy="238" r="21" />
-        `
-      }
-    }
-  }
-
-  if (!(myNeighborsEquals[0][1] && myNeighborsEquals[1][2])){
-    // cross : patch with triangle
-    if (myNeighborsEquals[0][2] &&  nbEqualsBtwThem.topRigth ) {
-      join += `
-      <polygon points="256,0 250,0 256,6" fill="${getColorFromWhois(nbEqualsBtwThem.topRigth)}" />
-      `
-    } else {
-      // otherwise, top and rigth are equal
-      if ( nbEqualsBtwThem.topRigth ) {
-        join += `
-        <rect x="250" y="0" width="6" height="6" fill="${getColorFromWhois(nbEqualsBtwThem.topRigth)}" />
-        <circle cx="238" cy="18" r="21" />
-        `
-      }
+    <rect x="${x}" y="${y}" width="18" height="18" fill="${fillRect}" />`;
     }
   }
   return join;
+}
+
+/**
+ * The tile drawn over the cell (x, y) of level z, on a map at zoom zinit: a
+ * heterogeneous tile is split into quarters, at most 3 levels deep (see
+ * tileConstruct). Edges are compared with what is drawn on the other side,
+ * so both sides agree on where borders are.
+ */
+function drawnTile(x: number, y: number, z: number, zinit: number) {
+  let level = Math.min(zinit, z);
+  const at = (l: number) => ({ x: Math.floor(x / Math.pow(2, z - l)), y: Math.floor(y / Math.pow(2, z - l)), z: l });
+  while (level < z && level < zinit + 3 && isTileInfoMoreThanOne(at(level))) {
+    level++;
+  }
+  return getXYTile(at(level));
 }
 
 function genMatrix (currentTile, zinit, bigTile){
@@ -372,11 +269,13 @@ function genMatrix (currentTile, zinit, bigTile){
           if (y===0 && x===0) {
             continue;
           }
-          const tileComp = {x: currentTile.x+x, y: currentTile.y+y, z: currentTile.z};
+          let tileComp = {x: currentTile.x+x, y: currentTile.y+y, z: currentTile.z};
           if (deltaz > 0) {
             let tileAnsector = {x: tileComp.x >> deltaz,  y: tileComp.y >> deltaz,  z: zinit};
+            // that neighbour is drawn whole, as one big tile: compare with it,
+            // so both sides agree on whether the edge is a border
             if (!isTileInfoMoreThanOne(tileAnsector)) {
-              continue;
+              tileComp = tileAnsector;
             }
           }
           var neighborTile = getXYTile(tileComp);
@@ -589,8 +488,8 @@ function tileConstructSVG (coord, z_level, zinit) {
         deepx = (currentTile.x+1) * patchNbTiles ;
         deepy = currentTile.y * patchNbTiles ;
         for (let i =0 ; i < patchNbTiles ; i++){
-          const tile1 = getXYTile({x: deepx  , y: deepy+i, z: deeplevel});
-          const tile2 = getXYTile({x: deepx-1, y: deepy+i, z: deeplevel});
+          const tile1 = drawnTile(deepx, deepy+i, deeplevel, zinit);
+          const tile2 = currentTile;
           if (tile1 && tile2 && compareTiles (tile1, tile2)) {
             rectJoin += `
             <rect x="${256-15}" y="${offsetx+i*patchWidth}" width="${patchHeight}" height="${patchWidth}" fill="${fillRect}" />
@@ -611,8 +510,8 @@ function tileConstructSVG (coord, z_level, zinit) {
         deepx = currentTile.x * patchNbTiles ;
         deepy = currentTile.y * patchNbTiles ;
         for (let i =0 ; i < patchNbTiles ; i++){
-          const tile1 = getXYTile({x: deepx  , y: deepy+i, z: deeplevel});
-          const tile2 = getXYTile({x: deepx-1, y: deepy+i, z: deeplevel});
+          const tile1 = currentTile;
+          const tile2 = drawnTile(deepx-1, deepy+i, deeplevel, zinit);
           if (tile1 && tile2 && compareTiles (tile1, tile2)) {
             rectJoin += `
             <rect x="0" y="${offsetx+i*patchWidth}" width="${patchHeight}" height="${patchWidth}" fill="${fillRect}" />
@@ -633,8 +532,8 @@ function tileConstructSVG (coord, z_level, zinit) {
         deepx = currentTile.x * patchNbTiles ;
         deepy = currentTile.y * patchNbTiles ;
         for (let i =0 ; i < patchNbTiles ; i++){
-          const tile1 = getXYTile({x: deepx+i, y: deepy-1, z: deeplevel});
-          const tile2 = getXYTile({x: deepx+i, y: deepy  , z: deeplevel});
+          const tile1 = drawnTile(deepx+i, deepy-1, deeplevel, zinit);
+          const tile2 = currentTile;
           if (tile1 && tile2 && compareTiles (tile1, tile2)) {
             rectJoin += `
             <rect x="${offsetx+patchWidth*i}" y="0" width="${patchWidth}" height="${patchHeight}" fill="${fillRect}" />
@@ -657,8 +556,8 @@ function tileConstructSVG (coord, z_level, zinit) {
         deepx = currentTile.x * patchNbTiles ;
         deepy = (currentTile.y+1) * patchNbTiles ;
         for (let i =0 ; i < patchNbTiles ; i++){
-          const tile1 = getXYTile({x: deepx+i, y: deepy-1, z: deeplevel});
-          const tile2 = getXYTile({x: deepx+i, y: deepy  , z: deeplevel});
+          const tile1 = currentTile;
+          const tile2 = drawnTile(deepx+i, deepy, deeplevel, zinit);
           if (tile1 && tile2 && compareTiles (tile1, tile2)) {
             rectJoin += `
             <rect x="${offsetx+patchWidth*i}" y="${256-15}" width="${patchWidth}" height="${patchHeight}" fill="${fillRect}" />
