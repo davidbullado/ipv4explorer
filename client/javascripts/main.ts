@@ -1126,9 +1126,19 @@ export function closeAbout() {
 
 // close on Escape or on a click outside the panel
 document.addEventListener("keydown", (e: KeyboardEvent) => {
-    if (e.key === "Escape" && !aboutElement.hidden) {
+    if (e.key !== "Escape") {
+        return;
+    }
+    const notice: HTMLElement = document.getElementById("notice");
+    const search: HTMLInputElement = document.querySelector("#search input");
+    if (!aboutElement.hidden) {
         closeAbout();
-    } else if (e.key === "Escape" && highlight) {
+    } else if (!notice.hidden || (document.activeElement === search && search.value)) {
+        // a search failed (or is being typed): start again with an empty field
+        notice.hidden = true;
+        search.value = "";
+        search.focus();
+    } else if (highlight) {
         exitSearch();
     }
 });
@@ -1183,4 +1193,9 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
 
 document.querySelectorAll(".legend-layout button").forEach((b) => {
     b.setAttribute("aria-pressed", String(b.getAttribute("data-curve") === curve));
+});
+
+// typing a new search hides the message about the previous one
+document.querySelector("#search input").addEventListener("input", () => {
+    document.getElementById("notice").hidden = true;
 });
