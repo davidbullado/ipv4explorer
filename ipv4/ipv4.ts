@@ -104,7 +104,7 @@ function getIpVal(x: number, y: number, z: number): number {
 export function getIPFromXYZ(x: number, y: number, z: number) {
     const maxCoord: number = Math.pow(2,z);
     // out of bounds ?
-    if (x >= maxCoord || y >= maxCoord) {
+    if (x < 0 || y < 0 || x >= maxCoord || y >= maxCoord) {
         return null;
     }
     const ipval: number = getIpVal(x, y, z);
