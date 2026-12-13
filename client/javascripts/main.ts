@@ -164,7 +164,7 @@ interface IBlockInfo {
 
 function selectBlock(block: IBlockInfo) {
     const bounds = blockBounds(IPv4.newIPv4FromString(block.start), block.prefix);
-    selection = L.rectangle(bounds, { color: "#ff7800", weight: 2, fillOpacity: 0.1 }).addTo(mymap);
+    selection = L.rectangle(bounds, { color: "#0b0b0b", weight: 3, fillColor: "#0b0b0b", fillOpacity: 0.12 }).addTo(mymap);
     showModalBlock(block);
     updateQueryParamIp(blockLabel(block));
     // once the panel is laid out, move the map if the panel hides the selection
