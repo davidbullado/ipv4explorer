@@ -734,40 +734,57 @@ const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
 // a block drawn smaller than this (in pixels) is shown as a dot
 const MIN_BLOCK_PX: number = 6;
 
+// Highlight = a veil over the tiles with holes where the blocks are: one pane
+// removes the colors (mix-blend-mode: saturation with a gray fill), one dims;
+// the highlighted blocks keep their own colors.
+mymap.createPane("veil-gray").style.zIndex = "350";
+mymap.getPane("veil-gray").classList.add("veil-gray");
+mymap.createPane("veil-dim").style.zIndex = "360";
+const grayRenderer: L.Canvas = L.canvas({ pane: "veil-gray", padding: 0.5 });
+const dimRenderer: L.Canvas = L.canvas({ pane: "veil-dim", padding: 0.5 });
+// the whole IPv4 square is the whole (Web Mercator) world
+const WORLD_RING: L.LatLngExpression[] = [[-85.06, -180], [85.06, -180], [85.06, 180], [-85.06, 180]];
+
 function clearHighlight() {
     highlight && mymap.removeLayer(highlight);
     highlight = null;
     highlightBlocks_ = [];
-    // the map gets its colors back
-    mymap.getContainer().classList.remove("highlighting");
     document.getElementById("highlight-chip").hidden = true;
 }
 
 /**
- * Draw the highlighted blocks for the current zoom: the map is dimmed (CSS),
- * the blocks are bright with a white border, and blocks too small to see are
- * drawn as dots. Returns the area covering all the blocks.
+ * Draw the highlighted blocks for the current zoom: the rest of the map is
+ * grayed and dimmed, the blocks keep their colors with a white outline, and
+ * blocks too small to see are drawn as white dots. Returns the area covering
+ * all the blocks.
  */
 function drawHighlight(): L.LatLngBounds {
     highlight && mymap.removeLayer(highlight);
     highlight = L.featureGroup();
     let all: L.LatLngBounds = null;
     const zoom: number = mymap.getZoom();
+    const holes: L.LatLngExpression[][] = [];
     for (const [start, prefix] of highlightBlocks_) {
         const bounds = blockBounds(new IPv4(start), prefix);
         all = all ? all.extend(bounds) : L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+        holes.push([bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()]);
         // side of the block on screen: a tile (256 px) is a block of prefix 2 * zoom
         const px: number = 256 * Math.pow(2, zoom - Math.ceil(prefix / 2));
         if (px < MIN_BLOCK_PX) {
-            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#ffffff",
-                weight: 1, fillColor: "#00e5ff", fillOpacity: 1, interactive: false }).addTo(highlight);
+            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#10141b",
+                weight: 1, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(highlight);
         } else {
             L.rectangle(bounds, { renderer: highlightRenderer, color: "#ffffff", weight: 2,
-                fillColor: "#00e5ff", fillOpacity: 0.7, interactive: false }).addTo(highlight);
+                fill: false, interactive: false }).addTo(highlight);
         }
     }
+    // even-odd fill: the world minus the blocks
+    const rings = [WORLD_RING].concat(holes);
+    L.polygon(rings as any, { renderer: grayRenderer, stroke: false, fillColor: "#808080", fillOpacity: 1,
+        fillRule: "evenodd", interactive: false }).addTo(highlight);
+    L.polygon(rings as any, { renderer: dimRenderer, stroke: false, fillColor: "#10141b", fillOpacity: 0.5,
+        fillRule: "evenodd", interactive: false }).addTo(highlight);
     highlight.addTo(mymap);
-    mymap.getContainer().classList.add("highlighting");
     return all;
 }
 

@@ -776,8 +776,10 @@ a {
     transition: filter 0.3s;
 }
 
-#mapid.highlighting .leaflet-tile-pane {
-    filter: grayscale(1) brightness(0.5);
+/* removes the colors of what is under it (the gray veil of a highlight) */
+.veil-gray {
+    mix-blend-mode: saturation;
+    pointer-events: none;
 }
 
 /* list of the networks sharing a name: one line each */
@@ -814,10 +816,10 @@ a {
     flex: none;
     width: 12px;
     height: 12px;
-    border: 1px solid #fff;
+    border: 2px solid #fff;
     border-radius: 3px;
-    background: #00e5ff;
-    box-shadow: 0 0 0 1px #00337f;
+    background: linear-gradient(135deg, #eda100 0 33%, #6250d6 33% 66%, #e34948 66%);
+    box-shadow: 0 0 0 1px #10141b;
 }
 
 .highlight-label {
