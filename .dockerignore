@@ -1,0 +1,11 @@
+.git
+node_modules
+dist/bundle.js
+dist/bundle.js.map
+**/*.js.map
+*.zip
+*.CSV
+*.csv.tmp
+*.failed
+nro-ipv4.txt
+deploy/pc/.env

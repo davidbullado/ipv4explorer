@@ -15,7 +15,7 @@ import seo from "./routes/seo";
 import { rateLimit, concurrencyLimit } from "./routes/limits";
 
 import { loadData } from "./ip2lite";
-import { getDataSources, formatDate } from "./ip2lite/dataInfo";
+import { getDataSources, formatDate, dataFingerprint } from "./ip2lite/dataInfo";
 import { AddressInfo } from 'net';
 
 
@@ -38,7 +38,7 @@ app.locals.assetVersion = fs.existsSync(bundleFile)
     ? crypto.createHash('sha1').update(fs.readFileSync(bundleFile)).digest('hex').slice(0, 12)
     : String(Date.now());
 app.locals.dataDates = getDataSources().map((s) => formatDate(s.date));
-app.locals.tileVersion = computeTileVersion(getDataSources().map((s) => s.date));
+app.locals.tileVersion = computeTileVersion([dataFingerprint()]);
 setTileVersion(app.locals.tileVersion);
 app.locals.ipv4Lookup = /^https:\/\/[a-zA-Z0-9.-]+\/ip$/.test(ipv4Lookup) ? ipv4Lookup : "";
 
@@ -94,7 +94,10 @@ app.use((req, res, next) => {
 
 // absolute address of the page, for link previews (Open Graph)
 app.use((req, res, next) => {
-    const proto = req.secure || req.header('x-forwarded-proto') === 'https' ? 'https' : 'http';
+    // Cloudflare tells the visitor's scheme (through a tunnel, the request
+    // reaches the server in plain http)
+    const proto = req.secure || req.header('x-forwarded-proto') === 'https'
+        || /"scheme":"https"/.test(req.header('cf-visitor') || '') ? 'https' : 'http';
     res.locals.siteUrl = proto + '://' + req.get('host');
     res.locals.pageUrl = res.locals.siteUrl + req.originalUrl;
     next();

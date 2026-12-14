@@ -1,4 +1,5 @@
 import fs = require("fs");
+import crypto = require("crypto");
 
 /**
  * Date of each dataset loaded at startup (the app restarts after each daily
@@ -53,4 +54,19 @@ export function formatDate(iso: string): string {
     const d = new Date(iso);
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     return d.getUTCDate() + " " + months[d.getUTCMonth()] + " " + d.getUTCFullYear();
+}
+
+/**
+ * Fingerprint of the data loaded: two servers with the same data (e.g. the
+ * droplet and a second machine behind the same Cloudflare tunnel) get the
+ * same tile version, whenever they downloaded it.
+ */
+export function dataFingerprint(): string {
+    const hash = crypto.createHash("sha1");
+    for (const s of SOURCES) {
+        if (fs.existsSync(s.file)) {
+            hash.update(fs.readFileSync(s.file));
+        }
+    }
+    return hash.digest("hex");
 }

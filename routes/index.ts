@@ -116,6 +116,11 @@ const router = express.Router();
 
 
 function myIp(req) {
+    // through Cloudflare (proxy or tunnel): the visitor's address
+    const cf = req.header('cf-connecting-ip');
+    if (cf) {
+        return cf;
+    }
     const ips = req.header('x-forwarded-for') ;
     const tabIp = ips ? ips.split(', ') : [] ;
     for (let i=0; i < tabIp.length; i++){

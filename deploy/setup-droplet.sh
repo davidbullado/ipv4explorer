@@ -10,6 +10,8 @@
 #                              visitors who browse over IPv6
 #   LE_EMAIL=you@example.org   with V4_HOST: Let's Encrypt account email; setting
 #                              it accepts the Let's Encrypt Subscriber Agreement
+#   TUNNEL_TOKEN=...           optional: token of a Cloudflare tunnel; the droplet
+#                              runs one of its connectors (route: http://localhost:8080)
 set -euo pipefail
 
 BRANCH="${1:-production}"
@@ -169,6 +171,9 @@ if cf4=$(curl -fsS --max-time 20 https://www.cloudflare.com/ips-v4) \
     && [ "$(echo "$cf4" | grep -cE '^[0-9.]+/[0-9]+$')" -ge 10 ]; then
   echo "$cf" | grep -E '^[0-9a-f.:]+/[0-9]+$' | sed 's/$/ 1;/' > "$CF_RANGES"
   { echo "$cf" | grep -E '^[0-9a-f.:]+/[0-9]+$' | sed 's/^/set_real_ip_from /; s/$/;/'
+    # the tunnel connector, on this server
+    echo "set_real_ip_from 127.0.0.1;"
+    echo "set_real_ip_from ::1;"
     echo "real_ip_header CF-Connecting-IP;"; } > "$CF_REALIP"
   echo "Cloudflare ranges: $(wc -l < "$CF_RANGES")"
 else
@@ -210,6 +215,8 @@ $cf_geo
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
+    # the Cloudflare tunnel connector (route: http://localhost:8080)
+    listen 127.0.0.1:8080;
 $tls_conf
     server_name _;
 $cf_only
@@ -290,6 +297,49 @@ if [ -n "$V4_HOST" ]; then
   printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
   chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
 fi
+
+echo "==> Cloudflare tunnel"
+# a connector of the tunnel shared with other machines (deploy/pc): Cloudflare
+# sends each visitor to an available connector, so this one takes over when
+# the others are off
+TUNNEL_TOKEN="$(conf TUNNEL_TOKEN)"
+if [ -n "$TUNNEL_TOKEN" ]; then
+  if ! command -v cloudflared >/dev/null; then
+    mkdir -p --mode=0755 /usr/share/keyrings
+    curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
+    echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
+      > /etc/apt/sources.list.d/cloudflared.list
+    apt-get update -q
+    apt-get install -yq cloudflared
+  fi
+  # the token is only readable by root: systemd passes it to the connector
+  printf 'TUNNEL_TOKEN=%s\n' "$TUNNEL_TOKEN" > /etc/ipv4explorer-tunnel.env
+  chmod 600 /etc/ipv4explorer-tunnel.env
+  cat > /etc/systemd/system/ipv4explorer-tunnel.service <<EOF
+[Unit]
+Description=IPv4 Explorer Cloudflare tunnel connector
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/ipv4explorer-tunnel.env
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run
+Restart=always
+RestartSec=5
+DynamicUser=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --quiet ipv4explorer-tunnel.service
+  systemctl restart ipv4explorer-tunnel.service
+  echo "Tunnel connector: $(systemctl is-active ipv4explorer-tunnel.service)"
+else
+  echo "No TUNNEL_TOKEN in $ENV_FILE: no tunnel connector"
+fi
+unset TUNNEL_TOKEN
 
 echo "==> New version"
 # start it next to the running one, then switch nginx to it

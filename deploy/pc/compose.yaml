@@ -1,0 +1,18 @@
+# IPv4 Explorer on this machine, as a second connector of the Cloudflare
+# tunnel (see README.md). Start: docker compose up -d --build
+services:
+  ipv4explorer:
+    build: ../..
+    restart: unless-stopped
+    env_file: .env          # IP2LOCATION_TOKEN=... and TUNNEL_TOKEN=... (not in git)
+    environment:
+      IPV4_LOOKUP_URL: https://v4.ipv4.dev.sarl/ip
+    volumes:
+      - ipv4data:/data
+    # the tunnel route is http://localhost:8080 for both connectors
+    ports:
+      - "127.0.0.1:8080:8080"
+    stop_grace_period: 40s
+
+volumes:
+  ipv4data:
