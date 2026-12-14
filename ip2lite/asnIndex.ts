@@ -2,6 +2,11 @@
  * Index of the networks (ASN) of IP2Location LITE ASN: search by number or by
  * name, and the blocks of addresses of a network, to highlight them on the map.
  */
+import { getRIR } from "./rir";
+
+// registry of a block, as a small number in the blocks sent to the page
+const RIR_INDEX: { [rir: string]: number } = { ARIN: 1, RIPE: 2, APNIC: 3, LACNIC: 4, AFRINIC: 5 };
+
 export interface IASNRow {
     start: number;
     end: number;
@@ -27,8 +32,8 @@ export interface IASNSummary {
 }
 
 export interface IASNBlocks extends IASNSummary {
-    /** CIDR blocks [first address, prefix length], in address order */
-    blocks: [number, number][];
+    /** CIDR blocks [first address, prefix length, registry], in address order */
+    blocks: number[][];
     /** more blocks than returned */
     truncated: boolean;
     /** the largest blocks, as "a.b.c.d/n" */
@@ -50,7 +55,7 @@ export interface INameBlocks {
     networks: { asn: number, count: number }[];
     count: number;
     ranges: number;
-    blocks: [number, number][];
+    blocks: number[][];
     truncated: boolean;
     largest: string[];
 }
@@ -157,7 +162,12 @@ export function rangeToCidrs(start: number, end: number): [number, number][] {
 }
 
 /** CIDR blocks of flat sorted ranges, at most max of them */
-export function toBlocks(ranges: number[], max: number): { blocks: [number, number][], truncated: boolean, largest: string[] } {
+/**
+ * Blocks [first address, prefix, registry] (registry: 0 unknown or IANA,
+ * 1 ARIN, 2 RIPE, 3 APNIC, 4 LACNIC, 5 AFRINIC): the page colors a block
+ * smaller than a map tile itself, since the tile shows the majority registry.
+ */
+export function toBlocks(ranges: number[], max: number): { blocks: number[][], truncated: boolean, largest: string[] } {
     let blocks: [number, number][] = [];
     for (let i = 0; i < ranges.length; i += 2) {
         for (const b of rangeToCidrs(ranges[i], ranges[i + 1])) {
@@ -172,7 +182,11 @@ export function toBlocks(ranges: number[], max: number): { blocks: [number, numb
     if (truncated) {
         blocks = bySize.slice(0, max).sort((a, b) => a[0] - b[0]);
     }
-    return { blocks, truncated, largest };
+    const withRIR = blocks.map(([start, prefix]) => {
+        const rir = getRIR(start, start + Math.pow(2, 32 - prefix) - 1);
+        return [start, prefix, RIR_INDEX[rir] || 0];
+    });
+    return { blocks: withRIR, truncated, largest };
 }
 
 /** every network with this exact name (case does not matter), merged */
