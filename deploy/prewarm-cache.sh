@@ -11,7 +11,7 @@ set -euo pipefail
 
 MAX=${1:-6}
 SITE=${2:-https://ipv4.dev.sarl}
-PARALLEL=2   # the server has one CPU: draw two tiles at a time
+PARALLEL=1   # the server has one CPU: one tile at a time leaves room for visitors
 
 version=$(curl -fsS "$SITE/" | grep -o 'id="tileversion">[^<]*' | cut -d'>' -f2)
 if [ -z "$version" ]; then
