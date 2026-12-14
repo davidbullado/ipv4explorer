@@ -776,8 +776,10 @@ a {
     transition: filter 0.3s;
 }
 
-#mapid.highlighting .leaflet-tile-pane {
-    filter: grayscale(1) brightness(0.5);
+/* removes the colors of what is under it (the gray veil of a highlight) */
+.veil-gray {
+    mix-blend-mode: saturation;
+    pointer-events: none;
 }
 
 /* list of the networks sharing a name: one line each */
@@ -814,10 +816,10 @@ a {
     flex: none;
     width: 12px;
     height: 12px;
-    border: 1px solid #fff;
+    border: 2px solid #fff;
     border-radius: 3px;
-    background: #00e5ff;
-    box-shadow: 0 0 0 1px #00337f;
+    background: linear-gradient(135deg, #eda100 0 33%, #6250d6 33% 66%, #e34948 66%);
+    box-shadow: 0 0 0 1px #10141b;
 }
 
 .highlight-label {
@@ -1275,4 +1277,120 @@ button.stats-row:focus-visible {
 
 .welcome-more:hover {
     text-decoration: underline;
+}
+
+/* the SVG tiles are drawn once and scaled as images during zoom animations
+   (without it, the browser redraws every vector tile at each frame) */
+.leaflet-tile-container {
+    will-change: transform;
+}
+
+/* ------------------------------------------------------------------ */
+/* Zoom scale, under the buttons on the left                            */
+/* ------------------------------------------------------------------ */
+
+.zoom-scale {
+    position: relative;
+    width: 34px;
+    height: 256px;  /* 16 levels x 16px */
+    margin-top: 18px !important;
+}
+
+/* the vertical line */
+.zs-track {
+    position: absolute;
+    top: 0;
+    left: 16px;
+    width: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.6);
+}
+
+/* one clickable row per level, centred on its height */
+.zs-tick {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 16px;
+    margin-top: -8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.zs-mark {
+    flex: none;
+    width: 11px;
+    height: 2px;
+    margin-left: 12px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.6);
+}
+
+.zs-major .zs-mark {
+    width: 21px;
+    height: 3px;
+    margin-left: 7px;
+    background: rgba(255, 255, 255, 0.95);
+}
+
+.zs-label {
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(16, 20, 27, 0.75);
+    color: #e1e0d9;
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.zs-tick:hover .zs-mark,
+.zs-tick:focus-visible .zs-mark {
+    background: #fff;
+}
+
+.zs-tick:hover .zs-label,
+.zs-tick:focus-visible .zs-label {
+    color: #fff;
+}
+
+.zs-current .zs-label {
+    color: #fff;
+    font-weight: bold;
+}
+
+/* the current level */
+.zs-thumb {
+    position: absolute;
+    left: 9px;
+    width: 17px;
+    height: 17px;
+    margin-top: -8px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #0077b6;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.zs-thumb.zs-animate {
+    transition: top 0.25s cubic-bezier(0, 0, 0.25, 1);
+}
+
+/* phones: ticks only, no labels */
+@media (max-width: 600px) {
+    .zs-label {
+        display: none;
+    }
+}
+
+/* visible on light tiles too */
+.zs-track,
+.zs-mark {
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }

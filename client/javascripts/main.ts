@@ -426,48 +426,61 @@ function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
 }
 
 /** select a single address (its tile at the deepest zoom) and show its details */
-// zoom in step by step: each level is shown until its tiles are loaded;
-// any action of the visitor on the map stops it
+// zoom in to the address in smooth glides of two levels: during a glide the
+// map only scales the tiles already drawn (cheap, so it stays fluid); the
+// sharp tiles of the new level load at the end of each glide, then the next
+// one starts. Any action of the visitor on the map stops it.
 let zoomRun: number = 0;
+let flying: boolean = false;
+
+function endFlight() {
+    flying = false;
+    tileLayer.options.updateWhenZooming = true;
+}
 
 function zoomStepByStep(ip: IPv4) {
     const run = ++zoomRun;
     const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
-    const next = () => {
+    const max: number = mymap.getMaxZoom();
+    const hop = () => {
         if (run !== zoomRun) {
             return;
         }
         const z: number = mymap.getZoom();
-        if (z >= mymap.getMaxZoom()) {
-            zoomRun++;
+        if (z >= max) {
+            endFlight();
             showAddressDetails(ip);
             return;
         }
-        mymap.once("zoomend", () => {
-            // wait for the tiles of this level (at most 0.8 s), then pause a little
+        mymap.once("moveend", () => {
+            // tiles of this level (at most 0.6 s), then the next glide
             const start = Date.now();
             const wait = () => {
                 if (run !== zoomRun) {
                     return;
                 }
-                if ((tileLayer as any).isLoading() && Date.now() - start < 800) {
-                    window.setTimeout(wait, 80);
+                if ((tileLayer as any).isLoading() && Date.now() - start < 600) {
+                    window.setTimeout(wait, 50);
                 } else {
-                    window.setTimeout(next, 250);
+                    hop();
                 }
             };
             wait();
         });
-        mymap.setView(latlng, z + 1, { animate: true });
+        mymap.flyTo(latlng, Math.min(max, z + 2), { duration: 0.9, easeLinearity: 0.5 });
     };
-    next();
+    flying = true;
+    tileLayer.options.updateWhenZooming = false;
+    hop();
 }
 
 ["mousedown", "wheel", "touchstart", "keydown"].forEach((type) => {
     mymap.getContainer().addEventListener(type, (e: Event) => {
         // a click in the popup (the magnifier itself) does not stop it
-        if (!(e.target as HTMLElement).closest(".leaflet-popup")) {
+        if (flying && !(e.target as HTMLElement).closest(".leaflet-popup")) {
             zoomRun++;
+            endFlight();
+            mymap.stop();
         }
     }, { passive: true });
 });
@@ -721,40 +734,57 @@ const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
 // a block drawn smaller than this (in pixels) is shown as a dot
 const MIN_BLOCK_PX: number = 6;
 
+// Highlight = a veil over the tiles with holes where the blocks are: one pane
+// removes the colors (mix-blend-mode: saturation with a gray fill), one dims;
+// the highlighted blocks keep their own colors.
+mymap.createPane("veil-gray").style.zIndex = "350";
+mymap.getPane("veil-gray").classList.add("veil-gray");
+mymap.createPane("veil-dim").style.zIndex = "360";
+const grayRenderer: L.Canvas = L.canvas({ pane: "veil-gray", padding: 0.5 });
+const dimRenderer: L.Canvas = L.canvas({ pane: "veil-dim", padding: 0.5 });
+// the whole IPv4 square is the whole (Web Mercator) world
+const WORLD_RING: L.LatLngExpression[] = [[-85.06, -180], [85.06, -180], [85.06, 180], [-85.06, 180]];
+
 function clearHighlight() {
     highlight && mymap.removeLayer(highlight);
     highlight = null;
     highlightBlocks_ = [];
-    // the map gets its colors back
-    mymap.getContainer().classList.remove("highlighting");
     document.getElementById("highlight-chip").hidden = true;
 }
 
 /**
- * Draw the highlighted blocks for the current zoom: the map is dimmed (CSS),
- * the blocks are bright with a white border, and blocks too small to see are
- * drawn as dots. Returns the area covering all the blocks.
+ * Draw the highlighted blocks for the current zoom: the rest of the map is
+ * grayed and dimmed, the blocks keep their colors with a white outline, and
+ * blocks too small to see are drawn as white dots. Returns the area covering
+ * all the blocks.
  */
 function drawHighlight(): L.LatLngBounds {
     highlight && mymap.removeLayer(highlight);
     highlight = L.featureGroup();
     let all: L.LatLngBounds = null;
     const zoom: number = mymap.getZoom();
+    const holes: L.LatLngExpression[][] = [];
     for (const [start, prefix] of highlightBlocks_) {
         const bounds = blockBounds(new IPv4(start), prefix);
         all = all ? all.extend(bounds) : L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
+        holes.push([bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()]);
         // side of the block on screen: a tile (256 px) is a block of prefix 2 * zoom
         const px: number = 256 * Math.pow(2, zoom - Math.ceil(prefix / 2));
         if (px < MIN_BLOCK_PX) {
-            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#ffffff",
-                weight: 1, fillColor: "#00e5ff", fillOpacity: 1, interactive: false }).addTo(highlight);
+            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#10141b",
+                weight: 1, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(highlight);
         } else {
             L.rectangle(bounds, { renderer: highlightRenderer, color: "#ffffff", weight: 2,
-                fillColor: "#00e5ff", fillOpacity: 0.7, interactive: false }).addTo(highlight);
+                fill: false, interactive: false }).addTo(highlight);
         }
     }
+    // even-odd fill: the world minus the blocks
+    const rings = [WORLD_RING].concat(holes);
+    L.polygon(rings as any, { renderer: grayRenderer, stroke: false, fillColor: "#808080", fillOpacity: 1,
+        fillRule: "evenodd", interactive: false }).addTo(highlight);
+    L.polygon(rings as any, { renderer: dimRenderer, stroke: false, fillColor: "#10141b", fillOpacity: 0.5,
+        fillRule: "evenodd", interactive: false }).addTo(highlight);
     highlight.addTo(mymap);
-    mymap.getContainer().classList.add("highlighting");
     return all;
 }
 
@@ -1653,3 +1683,66 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
         closeWelcome();
     }
 }, true);
+
+// ---------------------------------------------------------------------------
+// Zoom scale: one tick per zoom level (top: a single address, bottom: the
+// whole space), the current level marked, a click on a tick zooms there.
+// ---------------------------------------------------------------------------
+
+const SCALE_ROW: number = 16;  // px per zoom level
+const SCALE_MILESTONES: { [zoom: number]: string } = {
+    16: "1 address",
+    12: "/24 · 256",
+    8: "/16 · 65,536",
+    4: "/8 · 16.7 million",
+    0: "All of IPv4",
+};
+
+function scaleTitle(zoom: number): string {
+    const prefix: number = Math.min(zoom * 2, 32);
+    const count: number = Math.pow(2, 32 - prefix);
+    return `Zoom ${zoom}: one tile is a /${prefix}, ` + count.toLocaleString("en-US") + (count === 1 ? " address" : " addresses");
+}
+
+const ZoomScaleControl = L.Control.extend({
+    onAdd: function (map: L.Map) {
+        const max: number = map.getMaxZoom();
+        const min: number = Math.max(0, map.getMinZoom());
+        const container: HTMLElement = L.DomUtil.create("div", "zoom-scale");
+        container.setAttribute("role", "group");
+        container.setAttribute("aria-label", "Zoom level");
+        const track: HTMLElement = L.DomUtil.create("div", "zs-track", container);
+        track.style.height = ((max - min) * SCALE_ROW) + "px";
+        for (let z = max; z >= min; z--) {
+            const tick = L.DomUtil.create("button", "zs-tick" + (z in SCALE_MILESTONES ? " zs-major" : ""), container) as HTMLButtonElement;
+            tick.type = "button";
+            tick.style.top = ((max - z) * SCALE_ROW) + "px";
+            tick.title = scaleTitle(z);
+            tick.setAttribute("aria-label", scaleTitle(z));
+            tick.setAttribute("data-zoom", String(z));
+            L.DomUtil.create("span", "zs-mark", tick);
+            if (z in SCALE_MILESTONES) {
+                const label = L.DomUtil.create("span", "zs-label", tick);
+                label.textContent = SCALE_MILESTONES[z];
+            }
+            L.DomEvent.on(tick, "click", () => map.setZoom(z));
+        }
+        const thumb: HTMLElement = L.DomUtil.create("div", "zs-thumb", container);
+        const place = (zoom: number, animate: boolean) => {
+            thumb.classList.toggle("zs-animate", animate);
+            thumb.style.top = ((max - Math.max(min, Math.min(max, zoom))) * SCALE_ROW) + "px";
+            const level = Math.round(zoom);
+            container.querySelectorAll(".zs-tick").forEach((t) => {
+                t.classList.toggle("zs-current", Number(t.getAttribute("data-zoom")) === level);
+            });
+        };
+        // CSS zoom animations: move with them; flights (flyTo): follow each frame
+        map.on("zoomanim", (e: any) => place(e.zoom, true));
+        map.on("zoom", () => place(map.getZoom(), false));
+        map.whenReady(() => place(map.getZoom(), false));
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.disableScrollPropagation(container);
+        return container;
+    }
+});
+new ZoomScaleControl({ position: "topleft" }).addTo(mymap);
