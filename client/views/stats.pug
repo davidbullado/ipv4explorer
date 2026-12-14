@@ -1,0 +1,18 @@
+div#stats.about(role='dialog' aria-modal='true' aria-labelledby='stats-title' hidden)
+  div.about-panel.stats-panel
+    div.about-header
+      h1#stats-title Statistics
+      button.about-close(type='button' data-ui='closeStats' aria-label='Close') ×
+    div.stats-tabs(role='tablist' aria-label='Rankings')
+      button(type='button' role='tab' data-tab='networks' aria-selected='true') Networks
+      button(type='button' role='tab' data-tab='countries' aria-selected='false') Countries
+      button(type='button' role='tab' data-tab='registries' aria-selected='false') Registries
+      button(type='button' role='tab' data-tab='available' aria-selected='false') Available
+    div.about-content
+      div.stats-options(hidden)
+        span Group by
+        button(type='button' data-group='asn' aria-pressed='false') ASN
+        button(type='button' data-group='organisation' aria-pressed='true') Organisation
+      p.stats-intro
+      ol.stats-list
+      p.stats-note

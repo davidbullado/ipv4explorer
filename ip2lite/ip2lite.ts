@@ -6,6 +6,7 @@ import fs = require("fs");
 import { loadRIR } from "./rir";
 import { recordDataDates } from "./dataInfo";
 import { buildASNIndex } from "./asnIndex";
+import { computeStats } from "./stats";
 
 export interface IDataIP {
     ipRangeStart: IPv4;
@@ -124,6 +125,7 @@ export function loadData() {
 
     loadRIR("./nro-ipv4.txt");
     recordDataDates();
+    computeStats();
 
 }
 

@@ -866,3 +866,202 @@ a {
 .menu .btn {
     white-space: nowrap;
 }
+
+/* "zoom in step by step" magnifier, after the address in "You are here" */
+.visitor-zoom {
+    margin-left: 6px;
+    padding: 1px 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    color: #0077b6;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.visitor-zoom:hover,
+.visitor-zoom:focus-visible {
+    background: #e8f2f8;
+}
+
+/* ------------------------------------------------------------------ */
+/* Statistics panel (rankings as horizontal bars)                      */
+/* ------------------------------------------------------------------ */
+
+.stats-control a {
+    font-size: 14px;
+    color: #333;
+}
+
+.stats-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 10px 20px 0;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.stats-tabs button {
+    padding: 6px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font: inherit;
+    color: #52514e;
+    cursor: pointer;
+}
+
+.stats-tabs button[aria-selected="true"] {
+    border-bottom-color: #0077b6;
+    color: #0b0b0b;
+    font-weight: bold;
+}
+
+.stats-options {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 12px 0 0;
+    color: #52514e;
+    font-size: 0.85rem;
+}
+
+.stats-options[hidden] {
+    display: none;
+}
+
+.stats-options span {
+    margin-right: 4px;
+}
+
+.stats-options button {
+    padding: 2px 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.stats-options button[aria-pressed="true"] {
+    border-color: #0077b6;
+    background: #0077b6;
+    color: #fff;
+}
+
+.stats-intro,
+.stats-note {
+    color: #52514e;
+    font-size: 0.85rem;
+}
+
+.stats-note {
+    margin-top: 14px;
+    color: #898781;
+}
+
+.stats-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stats-list li {
+    margin: 2px 0;
+}
+
+/* one row: rank, name (and details), bar, value */
+.stats-row {
+    display: grid;
+    grid-template-columns: 1.8em minmax(0, 1fr) auto;
+    grid-template-areas: "rank name value" "rank bar bar";
+    column-gap: 8px;
+    row-gap: 3px;
+    width: 100%;
+    padding: 5px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font: inherit;
+    font-size: 0.88rem;
+    text-align: left;
+    color: #0b0b0b;
+}
+
+button.stats-row {
+    cursor: pointer;
+}
+
+button.stats-row:hover,
+button.stats-row:focus-visible {
+    background: #f0efec;
+}
+
+.stats-rank {
+    grid-area: rank;
+    color: #898781;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.stats-name {
+    grid-area: name;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.stats-name .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.stats-name .sub {
+    flex: none;
+    color: #898781;
+    font-size: 0.78rem;
+}
+
+.stats-name .flag {
+    flex: none;
+    width: 1.33em;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.stats-value {
+    grid-area: value;
+    color: #52514e;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* thin bar, rounded at its end, on a light track */
+.stats-bar {
+    grid-area: bar;
+    height: 6px;
+    border-radius: 3px;
+    background: #f0efec;
+    overflow: hidden;
+}
+
+.stats-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 0 3px 3px 0;
+    background: var(--bar, #2a78d6);
+}
+
+/* read by search engines and screen readers, not drawn */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}

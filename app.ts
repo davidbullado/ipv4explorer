@@ -11,6 +11,7 @@ import nslookup from "./routes/nslookup";
 import info from "./routes/info";
 import block from "./routes/block";
 import search from "./routes/search";
+import seo from "./routes/seo";
 import { rateLimit, concurrencyLimit } from "./routes/limits";
 
 import { loadData } from "./ip2lite";
@@ -82,6 +83,15 @@ app.get('/health', (req, res) => {
     res.status(stale ? 503 : 200).json({ status: stale ? 'stale data' : 'ok', sources });
 });
 
+// one address per page for search engines: http visitors (Cloudflare tells
+// their scheme in CF-Visitor) are sent to https
+app.use((req, res, next) => {
+    if (app.get('env') === 'production' && /"scheme":"http"/.test(req.header('cf-visitor') || '')) {
+        return res.redirect(301, 'https://' + req.get('host') + req.originalUrl);
+    }
+    next();
+});
+
 // absolute address of the page, for link previews (Open Graph)
 app.use((req, res, next) => {
     const proto = req.secure || req.header('x-forwarded-proto') === 'https' ? 'https' : 'http';
@@ -90,6 +100,7 @@ app.use((req, res, next) => {
     next();
 });
 
+app.use('/', seo);
 app.use('/', routes);
 app.use('/tiles', tiles);
 // each whois query runs a process and queries a registry: limited per

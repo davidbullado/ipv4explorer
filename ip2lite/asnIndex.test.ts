@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { buildASNIndex, searchASN, getASNBlocks, getNameBlocks, rangeToCidrs } from "./asnIndex";
+import { buildASNIndex, searchASN, getASNBlocks, getNameBlocks, rangeToCidrs, toBlocks, topNetworks, topOrganisations } from "./asnIndex";
 
 describe("asnIndex", () => {
     before(() => {
@@ -42,6 +42,20 @@ describe("asnIndex", () => {
         expect(b.blocks).to.deep.equal([[134744064, 23]]);
         expect(b.largest).to.deep.equal(["8.8.8.0/23"]);
         expect(getASNBlocks(1)).to.equal(null);
+    });
+
+    it("keeps the largest blocks when there are too many", () => {
+        // 0.0.0.1 (/32), 0.0.0.2-3 (/31), 0.0.1.0-255 (/24)
+        const b = toBlocks([1, 3, 256, 511], 2);
+        expect(b.truncated).to.equal(true);
+        expect(b.blocks).to.deep.equal([[2, 31], [256, 24]]);
+        expect(toBlocks([1, 3], 10).truncated).to.equal(false);
+    });
+
+    it("ranks networks and organisations", () => {
+        expect(topNetworks(2).map((n) => n.asn)).to.deep.equal([396982, 15169]);
+        const orgs = topOrganisations(5);
+        expect(orgs[0]).to.deep.equal({ name: "Google LLC", networks: 2, count: 2560 });
     });
 
     it("splits a range into aligned blocks", () => {
