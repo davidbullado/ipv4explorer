@@ -426,48 +426,61 @@ function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
 }
 
 /** select a single address (its tile at the deepest zoom) and show its details */
-// zoom in step by step: each level is shown until its tiles are loaded;
-// any action of the visitor on the map stops it
+// zoom in to the address in smooth glides of two levels: during a glide the
+// map only scales the tiles already drawn (cheap, so it stays fluid); the
+// sharp tiles of the new level load at the end of each glide, then the next
+// one starts. Any action of the visitor on the map stops it.
 let zoomRun: number = 0;
+let flying: boolean = false;
+
+function endFlight() {
+    flying = false;
+    tileLayer.options.updateWhenZooming = true;
+}
 
 function zoomStepByStep(ip: IPv4) {
     const run = ++zoomRun;
     const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
-    const next = () => {
+    const max: number = mymap.getMaxZoom();
+    const hop = () => {
         if (run !== zoomRun) {
             return;
         }
         const z: number = mymap.getZoom();
-        if (z >= mymap.getMaxZoom()) {
-            zoomRun++;
+        if (z >= max) {
+            endFlight();
             showAddressDetails(ip);
             return;
         }
-        mymap.once("zoomend", () => {
-            // wait for the tiles of this level (at most 0.8 s), then pause a little
+        mymap.once("moveend", () => {
+            // tiles of this level (at most 0.6 s), then the next glide
             const start = Date.now();
             const wait = () => {
                 if (run !== zoomRun) {
                     return;
                 }
-                if ((tileLayer as any).isLoading() && Date.now() - start < 800) {
-                    window.setTimeout(wait, 80);
+                if ((tileLayer as any).isLoading() && Date.now() - start < 600) {
+                    window.setTimeout(wait, 50);
                 } else {
-                    window.setTimeout(next, 250);
+                    hop();
                 }
             };
             wait();
         });
-        mymap.setView(latlng, z + 1, { animate: true });
+        mymap.flyTo(latlng, Math.min(max, z + 2), { duration: 0.9, easeLinearity: 0.5 });
     };
-    next();
+    flying = true;
+    tileLayer.options.updateWhenZooming = false;
+    hop();
 }
 
 ["mousedown", "wheel", "touchstart", "keydown"].forEach((type) => {
     mymap.getContainer().addEventListener(type, (e: Event) => {
         // a click in the popup (the magnifier itself) does not stop it
-        if (!(e.target as HTMLElement).closest(".leaflet-popup")) {
+        if (flying && !(e.target as HTMLElement).closest(".leaflet-popup")) {
             zoomRun++;
+            endFlight();
+            mymap.stop();
         }
     }, { passive: true });
 });

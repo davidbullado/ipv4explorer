@@ -1276,3 +1276,9 @@ button.stats-row:focus-visible {
 .welcome-more:hover {
     text-decoration: underline;
 }
+
+/* the SVG tiles are drawn once and scaled as images during zoom animations
+   (without it, the browser redraws every vector tile at each frame) */
+.leaflet-tile-container {
+    will-change: transform;
+}
