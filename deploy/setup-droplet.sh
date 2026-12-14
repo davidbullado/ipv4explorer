@@ -89,16 +89,18 @@ sudo -u "$APP_USER" env IP2LOCATION_TOKEN="$(conf IP2LOCATION_TOKEN)" ./refresh_
   || echo "WARNING: some data could not be refreshed (see above), the site keeps its current data"
 
 echo "==> systemd units"
-cat > /etc/systemd/system/ipv4explorer.service <<EOF
+# two instances (ports 3000 and 3001): a new version starts next to the running
+# one, and nginx switches to it once it answers (deploy/switch-app.sh)
+cat > /etc/systemd/system/ipv4explorer@.service <<EOF
 [Unit]
-Description=IPv4 Explorer
+Description=IPv4 Explorer (port %i)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 User=$APP_USER
 WorkingDirectory=$APP_DIR
-Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1${V4_HOST:+ IPV4_LOOKUP_URL=https://$V4_HOST/ip}
+Environment=NODE_ENV=production PORT=%i HOST=127.0.0.1${V4_HOST:+ IPV4_LOOKUP_URL=https://$V4_HOST/ip}
 # the data takes about 1 GB in memory: above Node's default heap limit on a 2 GB droplet
 ExecStart=/usr/bin/node --max-old-space-size=1536 app.js
 Restart=on-failure
@@ -122,8 +124,9 @@ User=$APP_USER
 WorkingDirectory=$APP_DIR
 EnvironmentFile=$ENV_FILE
 ExecStart=$APP_DIR/refresh_ip2location.sh
-# restart even when a source failed: the other ones were refreshed
-ExecStopPost=+/bin/systemctl restart ipv4explorer.service
+# load the new data, even when a source failed (the other ones were refreshed),
+# without interrupting the site
+ExecStopPost=+$APP_DIR/deploy/switch-app.sh
 EOF
 
 cat > /etc/systemd/system/ipv4explorer-refresh.timer <<EOF
@@ -141,8 +144,9 @@ EOF
 
 systemctl daemon-reload
 systemctl enable --now ipv4explorer-refresh.timer
-systemctl enable ipv4explorer.service
-systemctl restart ipv4explorer.service
+# the instance nginx sends visitors to (the first setups ran a single
+# instance on port 3000)
+[ -s /etc/nginx/ipv4explorer-upstream.conf ] || echo "server 127.0.0.1:3000;" > /etc/nginx/ipv4explorer-upstream.conf
 
 echo "==> nginx"
 # HTTPS for Cloudflare "Full (strict)": put a Cloudflare Origin Certificate in
@@ -163,6 +167,10 @@ write_nginx() {
     ssl_protocols TLSv1.2 TLSv1.3;"
   fi
   cat > /etc/nginx/sites-available/ipv4explorer <<NGINX_MAIN
+upstream ipv4explorer_app {
+    include /etc/nginx/ipv4explorer-upstream.conf;
+}
+
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
@@ -172,7 +180,7 @@ NGINX_MAIN
   cat >> /etc/nginx/sites-available/ipv4explorer <<'NGINX_PROXY'
 
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://ipv4explorer_app;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -244,6 +252,14 @@ if [ -n "$V4_HOST" ]; then
   mkdir -p /etc/letsencrypt/renewal-hooks/deploy
   printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
   chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+fi
+
+echo "==> New version"
+# start it next to the running one, then switch nginx to it
+"$APP_DIR/deploy/switch-app.sh"
+if [ -f /etc/systemd/system/ipv4explorer.service ] && ! systemctl is-active --quiet ipv4explorer.service; then
+  rm -f /etc/systemd/system/ipv4explorer.service
+  systemctl daemon-reload
 fi
 
 echo "==> Firewall"
