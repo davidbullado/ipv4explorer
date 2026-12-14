@@ -111,3 +111,32 @@ export function getAvailableBlocks(rir: string, max: number = 20000) {
     }
     return Object.assign({ name: rir || "All registries", count, ranges: ranges.length / 2 }, toBlocks(ranges, max));
 }
+
+/**
+ * Countries matching a search: an ISO code ("FR") or words of the name
+ * ("france", "united kingdom"), most addresses first.
+ */
+export function searchCountries(query: string, limit: number = 5): { code: string, name: string, count: number, exact: boolean }[] {
+    const q = (query || "").trim().toLowerCase();
+    if (q.length < 2) {
+        return [];
+    }
+    const words = q.split(/\s+/);
+    const found: { code: string, name: string, count: number, exact: boolean }[] = [];
+    countryNames.forEach((name, code) => {
+        const lower = name.toLowerCase();
+        // the data says e.g. "United States of America", "Korea (the Republic of)"
+        // "united kingdom": the beginning of a long name, from two words on
+        const exact = code.toLowerCase() === q || lower === q || lower.replace(/ \(.*\)$/, "") === q
+            || (words.length >= 2 && lower.indexOf(q + " ") === 0);
+        if (exact || words.every((w) => lower.indexOf(w) >= 0)) {
+            const ranges = countryRanges.get(code) || [];
+            let count = 0;
+            for (let i = 0; i < ranges.length; i += 2) {
+                count += ranges[i + 1] - ranges[i] + 1;
+            }
+            found.push({ code, name, count, exact });
+        }
+    });
+    return found.sort((a, b) => Number(b.exact) - Number(a.exact) || b.count - a.count).slice(0, limit);
+}

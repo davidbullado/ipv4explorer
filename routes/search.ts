@@ -3,14 +3,14 @@
  */
 import express = require("express");
 import { searchASN, getASNBlocks, getNameBlocks } from "../ip2lite/asnIndex";
-import { getStats, getCountryBlocks, getAvailableBlocks } from "../ip2lite/stats";
+import { getStats, getCountryBlocks, getAvailableBlocks, searchCountries } from "../ip2lite/stats";
 
 const router: express.Router = express.Router();
 
 // /search/asn?q=google or ?q=AS15169
 router.get("/asn", (req: express.Request, res: express.Response) => {
     const q = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
-    res.json({ query: q, results: searchASN(q) });
+    res.json({ query: q, results: searchASN(q), countries: /^(AS)?[0-9 ]+$/i.test(q) ? [] : searchCountries(q) });
 });
 
 // /search/name?n=...: blocks of every network with this exact name
