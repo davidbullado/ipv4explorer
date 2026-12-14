@@ -47,7 +47,7 @@ fi
 echo "Switched to port $next"
 
 # the tile version changed (new data or code): fill Cloudflare's cache with the
-# low zoom tiles again, in the background (about 6 minutes)
+# low zoom tiles again, in the background (about 20 minutes)
 APP_DIR=$(cd "$(dirname "$0")/.." && pwd)
 systemd-run --quiet --unit=ipv4explorer-prewarm --collect \
   "$APP_DIR/deploy/prewarm-cache.sh" 6 >/dev/null 2>&1 \
