@@ -1666,3 +1666,66 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
         closeWelcome();
     }
 }, true);
+
+// ---------------------------------------------------------------------------
+// Zoom scale: one tick per zoom level (top: a single address, bottom: the
+// whole space), the current level marked, a click on a tick zooms there.
+// ---------------------------------------------------------------------------
+
+const SCALE_ROW: number = 11;  // px per zoom level
+const SCALE_MILESTONES: { [zoom: number]: string } = {
+    16: "1 address",
+    12: "/24 · 256",
+    8: "/16 · 65,536",
+    4: "/8 · 16.7 million",
+    0: "All of IPv4",
+};
+
+function scaleTitle(zoom: number): string {
+    const prefix: number = Math.min(zoom * 2, 32);
+    const count: number = Math.pow(2, 32 - prefix);
+    return `Zoom ${zoom}: one tile is a /${prefix}, ` + count.toLocaleString("en-US") + (count === 1 ? " address" : " addresses");
+}
+
+const ZoomScaleControl = L.Control.extend({
+    onAdd: function (map: L.Map) {
+        const max: number = map.getMaxZoom();
+        const min: number = Math.max(0, map.getMinZoom());
+        const container: HTMLElement = L.DomUtil.create("div", "zoom-scale");
+        container.setAttribute("role", "group");
+        container.setAttribute("aria-label", "Zoom level");
+        const track: HTMLElement = L.DomUtil.create("div", "zs-track", container);
+        track.style.height = ((max - min) * SCALE_ROW) + "px";
+        for (let z = max; z >= min; z--) {
+            const tick = L.DomUtil.create("button", "zs-tick" + (z in SCALE_MILESTONES ? " zs-major" : ""), container) as HTMLButtonElement;
+            tick.type = "button";
+            tick.style.top = ((max - z) * SCALE_ROW) + "px";
+            tick.title = scaleTitle(z);
+            tick.setAttribute("aria-label", scaleTitle(z));
+            tick.setAttribute("data-zoom", String(z));
+            L.DomUtil.create("span", "zs-mark", tick);
+            if (z in SCALE_MILESTONES) {
+                const label = L.DomUtil.create("span", "zs-label", tick);
+                label.textContent = SCALE_MILESTONES[z];
+            }
+            L.DomEvent.on(tick, "click", () => map.setZoom(z));
+        }
+        const thumb: HTMLElement = L.DomUtil.create("div", "zs-thumb", container);
+        const place = (zoom: number, animate: boolean) => {
+            thumb.classList.toggle("zs-animate", animate);
+            thumb.style.top = ((max - Math.max(min, Math.min(max, zoom))) * SCALE_ROW) + "px";
+            const level = Math.round(zoom);
+            container.querySelectorAll(".zs-tick").forEach((t) => {
+                t.classList.toggle("zs-current", Number(t.getAttribute("data-zoom")) === level);
+            });
+        };
+        // CSS zoom animations: move with them; flights (flyTo): follow each frame
+        map.on("zoomanim", (e: any) => place(e.zoom, true));
+        map.on("zoom", () => place(map.getZoom(), false));
+        map.whenReady(() => place(map.getZoom(), false));
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.disableScrollPropagation(container);
+        return container;
+    }
+});
+new ZoomScaleControl({ position: "topleft" }).addTo(mymap);

@@ -1282,3 +1282,112 @@ button.stats-row:focus-visible {
 .leaflet-tile-container {
     will-change: transform;
 }
+
+/* ------------------------------------------------------------------ */
+/* Zoom scale, under the buttons on the left                            */
+/* ------------------------------------------------------------------ */
+
+.zoom-scale {
+    position: relative;
+    width: 30px;
+    height: 176px;  /* 16 levels x 11px, + room for the ends */
+    margin-top: 14px !important;
+}
+
+/* the vertical line */
+.zs-track {
+    position: absolute;
+    top: 0;
+    left: 14px;
+    width: 2px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.55);
+}
+
+/* one clickable row per level, centred on its height */
+.zs-tick {
+    position: absolute;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 11px;
+    margin-top: -5px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.zs-mark {
+    flex: none;
+    width: 8px;
+    height: 2px;
+    margin-left: 11px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.55);
+}
+
+.zs-major .zs-mark {
+    width: 14px;
+    margin-left: 8px;
+    background: rgba(255, 255, 255, 0.9);
+}
+
+.zs-label {
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(16, 20, 27, 0.72);
+    color: #e1e0d9;
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.zs-tick:hover .zs-mark,
+.zs-tick:focus-visible .zs-mark {
+    background: #fff;
+}
+
+.zs-tick:hover .zs-label,
+.zs-tick:focus-visible .zs-label {
+    color: #fff;
+}
+
+.zs-current .zs-label {
+    color: #fff;
+    font-weight: bold;
+}
+
+/* the current level */
+.zs-thumb {
+    position: absolute;
+    left: 9px;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #0077b6;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.zs-thumb.zs-animate {
+    transition: top 0.25s cubic-bezier(0, 0, 0.25, 1);
+}
+
+/* phones: ticks only, no labels */
+@media (max-width: 600px) {
+    .zs-label {
+        display: none;
+    }
+}
+
+/* visible on light tiles too */
+.zs-track,
+.zs-mark {
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
