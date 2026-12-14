@@ -156,8 +156,27 @@ KEY=/etc/ssl/cloudflare/origin.key
 LE_WEBROOT=/var/www/letsencrypt
 LE_LIVE="/etc/letsencrypt/live/$V4_HOST"
 
+# The main site only answers through Cloudflare: its address is public (the
+# IPv4-only host is not proxied), and direct visits would skip Cloudflare's
+# cache and protections, and could fake the visitor address header.
+# Cloudflare's address ranges, refreshed at each setup (kept if unreachable).
+CF_RANGES=/etc/nginx/cloudflare-ranges.conf
+CF_REALIP=/etc/nginx/cloudflare-realip.conf
+# (fetched one at a time: the lists do not end with a newline)
+if cf4=$(curl -fsS --max-time 20 https://www.cloudflare.com/ips-v4) \
+    && cf6=$(curl -fsS --max-time 20 https://www.cloudflare.com/ips-v6) \
+    && cf=$(printf '%s\n%s\n' "$cf4" "$cf6") \
+    && [ "$(echo "$cf4" | grep -cE '^[0-9.]+/[0-9]+$')" -ge 10 ]; then
+  echo "$cf" | grep -E '^[0-9a-f.:]+/[0-9]+$' | sed 's/$/ 1;/' > "$CF_RANGES"
+  { echo "$cf" | grep -E '^[0-9a-f.:]+/[0-9]+$' | sed 's/^/set_real_ip_from /; s/$/;/'
+    echo "real_ip_header CF-Connecting-IP;"; } > "$CF_REALIP"
+  echo "Cloudflare ranges: $(wc -l < "$CF_RANGES")"
+else
+  echo "WARNING: could not fetch Cloudflare's address ranges, keeping the current ones"
+fi
+
 write_nginx() {
-  local tls_conf="" v4_tls=""
+  local tls_conf="" v4_tls="" cf_only=""
   if [ -s "$CERT" ] && [ -s "$KEY" ]; then
     chmod 600 "$KEY"
     tls_conf="    listen 443 ssl default_server;
@@ -166,16 +185,34 @@ write_nginx() {
     ssl_certificate_key $KEY;
     ssl_protocols TLSv1.2 TLSv1.3;"
   fi
+  local cf_geo=""
+  if [ -s "$CF_RANGES" ] && [ -s "$CF_REALIP" ]; then
+    # connections from Cloudflare (and the server itself, for its checks)
+    cf_geo="geo \$realip_remote_addr \$from_cloudflare {
+    default 0;
+    127.0.0.1 1;
+    ::1 1;
+    include $CF_RANGES;
+}
+"
+    # logs and the app see the visitor's address; anything else is refused
+    cf_only="    include $CF_REALIP;
+    if (\$from_cloudflare = 0) {
+        return 403;
+    }"
+  fi
   cat > /etc/nginx/sites-available/ipv4explorer <<NGINX_MAIN
 upstream ipv4explorer_app {
     include /etc/nginx/ipv4explorer-upstream.conf;
 }
 
+$cf_geo
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
 $tls_conf
     server_name _;
+$cf_only
 NGINX_MAIN
   cat >> /etc/nginx/sites-available/ipv4explorer <<'NGINX_PROXY'
 
