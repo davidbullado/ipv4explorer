@@ -704,7 +704,7 @@ interface IASNSummary {
 }
 
 interface IASNBlocks extends IASNSummary {
-    blocks: [number, number][];
+    blocks: number[][];
     truncated: boolean;
     largest: string[];
 }
@@ -722,17 +722,20 @@ interface INameBlocks {
     networks: { asn: number, count: number }[];
     count: number;
     ranges: number;
-    blocks: [number, number][];
+    blocks: number[][];
     truncated: boolean;
     largest: string[];
 }
 
 // blocks of the network found by the search, drawn on a canvas (thousands of them)
 let highlight: L.FeatureGroup = null;
-let highlightBlocks_: [number, number][] = [];
+let highlightBlocks_: number[][] = [];
 const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
 // a block drawn smaller than this (in pixels) is shown as a dot
 const MIN_BLOCK_PX: number = 6;
+// registry colors of the tiles, by the registry number of a highlighted block
+// (0 unknown or IANA, 1 ARIN, 2 RIPE, 3 APNIC, 4 LACNIC, 5 AFRINIC)
+const BLOCK_COLORS: string[] = ["#e1e0d9", "#eda100", "#6250d6", "#e34948", "#008300", "#1baf7a"];
 
 // Highlight = a veil over the tiles with holes where the blocks are: one pane
 // removes the colors (mix-blend-mode: saturation with a gray fill), one dims;
@@ -764,16 +767,23 @@ function drawHighlight(): L.LatLngBounds {
     let all: L.LatLngBounds = null;
     const zoom: number = mymap.getZoom();
     const holes: L.LatLngExpression[][] = [];
-    for (const [start, prefix] of highlightBlocks_) {
+    for (const [start, prefix, rir] of highlightBlocks_) {
         const bounds = blockBounds(new IPv4(start), prefix);
         all = all ? all.extend(bounds) : L.latLngBounds(bounds.getSouthWest(), bounds.getNorthEast());
         holes.push([bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthEast(), bounds.getSouthWest()]);
         // side of the block on screen: a tile (256 px) is a block of prefix 2 * zoom
         const px: number = 256 * Math.pow(2, zoom - Math.ceil(prefix / 2));
+        const color: string = BLOCK_COLORS[rir] || BLOCK_COLORS[0];
         if (px < MIN_BLOCK_PX) {
-            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#10141b",
-                weight: 1, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(highlight);
+            L.circleMarker(bounds.getCenter(), { renderer: highlightRenderer, radius: 3.5, color: "#ffffff",
+                weight: 1.5, fillColor: color, fillOpacity: 1, interactive: false }).addTo(highlight);
+        } else if (px < 256) {
+            // smaller than a map tile, which shows the majority registry of a
+            // larger block: paint the block in its own registry's color
+            L.rectangle(bounds, { renderer: highlightRenderer, color: "#ffffff", weight: 1.5,
+                fillColor: color, fillOpacity: 1, interactive: false }).addTo(highlight);
         } else {
+            // a tile or more: the tiles show it, with their labels
             L.rectangle(bounds, { renderer: highlightRenderer, color: "#ffffff", weight: 2,
                 fill: false, interactive: false }).addTo(highlight);
         }
@@ -897,7 +907,7 @@ function showNetworkList(q: string, results: IASNGroup[], countries: ICountryMat
 }
 
 /** highlight the blocks, fit the map to them, unless the view is kept */
-function highlightBlocks(blocks: [number, number][], label: string) {
+function highlightBlocks(blocks: number[][], label: string) {
     clearSelection();
     clearHighlight();
     highlightBlocks_ = blocks;
@@ -923,7 +933,7 @@ function exitSearch() {
 }
 
 /** addresses, largest blocks and "Remove the highlight", common to both panels */
-function renderHighlightDetails(container: HTMLElement, info: { count: number, ranges: number, blocks: [number, number][],
+function renderHighlightDetails(container: HTMLElement, info: { count: number, ranges: number, blocks: number[][],
                                 truncated: boolean, largest: string[] }, blockBack: IBack) {
     const count = document.createElement("p");
     count.textContent = `${formatCount(info.count)} in ${info.ranges.toLocaleString("en-US")} `
@@ -1346,7 +1356,7 @@ interface ICountryBlocks {
     name: string;
     count: number;
     ranges: number;
-    blocks: [number, number][];
+    blocks: number[][];
     truncated: boolean;
     largest: string[];
 }
