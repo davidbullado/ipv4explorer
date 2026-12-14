@@ -16,6 +16,8 @@ const IP_PART = "(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)";
 const FULL_REG = new RegExp("^" + IP_PART + "\\." + IP_PART + "\\." + IP_PART + "\\." + IP_PART + "(/[0-9]{1,2})?$");
 const NS_REG = /^[a-zA-Z0-9][a-zA-Z0-9-]{1,61}[a-zA-Z0-9](?:\.[a-zA-Z]{2,})+$/;
 const HOST_REG = /^[a-zA-Z0-9][a-zA-Z0-9.-]*$/;
+// answers meaning "nothing registered with exactly this query" (ARIN, RIPE-like databases)
+const NO_MATCH = /No match found|no entries found|%ERROR:101/i;
 // servers the visitor can pick (?server=...); any other value means "automatic"
 export const WHOIS_SERVERS: string[] = [
     "whois.arin.net", "whois.ripe.net", "whois.apnic.net", "whois.lacnic.net",
@@ -48,16 +50,24 @@ router.get("/:ip", (req: express.Request, res: express.Response) => {
             host = iWhois.length > 0 ? iWhois[0].host : null;
         }
         // execFile: no shell, arguments are passed as-is (no command injection)
-        const args: string[] = [];
-        if (host && HOST_REG.test(host)) {
-            args.push("-h", host);
-        }
-        args.push(ip);
-        execFile("whois", args, { timeout: 15000 }, function(error, stdout, stderr){
+        const server: string[] = host && HOST_REG.test(host) ? ["-h", host] : [];
+        const lookup = (query: string, done: (out: string) => void) =>
+            execFile("whois", server.concat([query]), { timeout: 15000 }, (error, stdout) => done(stdout || ""));
+        const send = (out: string) => {
             // the server that answered, shown above the record
-            res.set("X-Whois-Server", args[0] === "-h" ? args[1] : "default");
+            res.set("X-Whois-Server", server.length ? server[1] : "default");
             res.type("text");
-            res.send(stdout);
+            res.send(out);
+        };
+        lookup(ip, (out: string) => {
+            // ARIN only matches a block registered exactly as asked
+            // ("No match found for 114.59.0.0/18"): ask again with the first
+            // address, which returns the network containing it
+            if (cidr && NO_MATCH.test(out)) {
+                lookup(cidr.pIpStart.toString(), send);
+            } else {
+                send(out);
+            }
         });
         /*
         whois.lookup(req.params.ip, function(err, data) {
