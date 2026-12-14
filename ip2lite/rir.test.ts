@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import 'mocha';
-import { parseRIR, setRIRTable, getRIR, getRIRWhoisHost } from "./rir";
+import { parseRIR, setRIRTable, getRIR, getRIRWhoisHost, getStatusCounts, getStatusRanges, STATUS_AVAILABLE } from "./rir";
 import { IPv4 } from "../ipv4/ipv4";
 
 const ip = (s: string) => IPv4.newIPv4FromString(s).pVal;
@@ -45,5 +45,27 @@ describe("RIR delegations", function () {
         expect(getRIRWhoisHost("LACNIC")).to.equal("whois.lacnic.net");
         expect(getRIRWhoisHost("")).to.equal(null);
         expect(getRIRWhoisHost(null)).to.equal(null);
+    });
+});
+
+describe("RIR pools", function () {
+    const POOLS = `apnic|ZZ|ipv4|103.0.0.0|1024|20261212|available||e-stats
+apnic|ZZ|ipv4|103.0.4.0|1024|20261212|available||e-stats
+apnic|ZZ|ipv4|103.1.0.0|256|20261212|reserved||e-stats
+afrinic|ZZ|ipv4|102.0.0.0|256|20261212|available||e-stats
+arin|US|ipv4|8.0.0.0|256|19921201|allocated|X|e-stats
+`;
+    beforeEach(() => setRIRTable(parseRIR(POOLS)));
+    after(() => setRIRTable(null));
+
+    it("counts available and reserved space per registry", function () {
+        const c = getStatusCounts();
+        const apnic = c.filter((r) => r.name === "APNIC")[0];
+        expect(apnic).to.deep.equal({ name: "APNIC", available: 2048, reserved: 256, delegated: 0 });
+        expect(c.filter((r) => r.name === "ARIN")[0].delegated).to.equal(256);
+    });
+    it("lists available ranges, contiguous ones merged", function () {
+        expect(getStatusRanges(STATUS_AVAILABLE, "APNIC")).to.deep.equal([ip("103.0.0.0"), ip("103.0.7.255")]);
+        expect(getStatusRanges(STATUS_AVAILABLE, null)).to.have.length(4);
     });
 });

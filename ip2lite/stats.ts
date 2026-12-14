@@ -3,7 +3,7 @@
  * (the app restarts after each daily refresh), and the blocks of a country.
  */
 import { ip2lite } from "./ip2lite";
-import { getRIRShares } from "./rir";
+import { getRIRShares, getStatusCounts, getStatusRanges, STATUS_AVAILABLE } from "./rir";
 import { topNetworks, topOrganisations, announcedCount, toBlocks } from "./asnIndex";
 
 const TOTAL = 4294967296;
@@ -19,6 +19,8 @@ export interface IStats {
     countries: { code: string, name: string, count: number }[];
     /** registry of each delegated range (NRO), and what is left */
     registries: { name: string, count: number }[];
+    /** still free in each registry's pool, and kept aside (NRO statuses) */
+    available: { name: string, available: number, reserved: number }[];
 }
 
 let stats: IStats = null;
@@ -71,6 +73,9 @@ export function computeStats(limit: number = 20): IStats {
         organisations: topOrganisations(limit),
         countries,
         registries,
+        available: getStatusCounts()
+            .map((c) => ({ name: c.name, available: c.available, reserved: c.reserved }))
+            .sort((a, b) => b.available - a.available),
     };
     return stats;
 }
@@ -95,4 +100,14 @@ export function getCountryBlocks(code: string, max: number = 20000) {
         count,
         ranges: ranges.length / 2,
     }, toBlocks(ranges, max));
+}
+
+/** blocks still available in a registry's pool (all registries without one) */
+export function getAvailableBlocks(rir: string, max: number = 20000) {
+    const ranges = getStatusRanges(STATUS_AVAILABLE, rir || null);
+    let count = 0;
+    for (let i = 0; i < ranges.length; i += 2) {
+        count += ranges[i + 1] - ranges[i] + 1;
+    }
+    return Object.assign({ name: rir || "All registries", count, ranges: ranges.length / 2 }, toBlocks(ranges, max));
 }

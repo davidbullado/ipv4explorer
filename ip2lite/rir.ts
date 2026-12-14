@@ -23,7 +23,16 @@ interface IRIRTable {
     start: Uint32Array;
     end: Uint32Array;
     code: Uint8Array;
+    /** STATUS_* of each range */
+    status: Uint8Array;
 }
+
+// status of a range in the NRO stats: given to an organisation, still free in
+// the registry's pool, or kept aside (returned space in quarantine, IETF use...)
+export const STATUS_DELEGATED = 0;
+export const STATUS_AVAILABLE = 1;
+export const STATUS_RESERVED = 2;
+const STATUS_CODES: { [status: string]: number } = { available: STATUS_AVAILABLE, reserved: STATUS_RESERVED };
 
 let table: IRIRTable = null;
 
@@ -37,14 +46,15 @@ function ipToInt(ip: string): number {
  * Only ipv4 lines are used.
  */
 export function parseRIR(content: string): IRIRTable {
-    const rows: { start: number, end: number, code: number }[] = [];
+    const rows: { start: number, end: number, code: number, status: number }[] = [];
     for (const line of content.split("\n")) {
         const f = line.split("|");
         if (f[2] !== "ipv4" || f[3] === "*" || !(f[0] in RIR_CODES)) {
             continue;
         }
         const start = ipToInt(f[3]);
-        rows.push({ start, end: start + Number(f[4]) - 1, code: RIR_CODES[f[0]] });
+        rows.push({ start, end: start + Number(f[4]) - 1, code: RIR_CODES[f[0]],
+            status: STATUS_CODES[f[6]] || STATUS_DELEGATED });
     }
     rows.sort((a, b) => a.start - b.start);
 
@@ -52,11 +62,13 @@ export function parseRIR(content: string): IRIRTable {
         start: new Uint32Array(rows.length),
         end: new Uint32Array(rows.length),
         code: new Uint8Array(rows.length),
+        status: new Uint8Array(rows.length),
     };
     rows.forEach((r, i) => {
         t.start[i] = r.start;
         t.end[i] = r.end;
         t.code[i] = r.code;
+        t.status[i] = r.status;
     });
     return t;
 }
@@ -121,4 +133,51 @@ export function getRIRShares(ipStart: number, ipEnd: number): { name: string, co
 
 export function getRIRWhoisHost(rir: string): string {
     return RIR_WHOIS_HOSTS[rir] || null;
+}
+
+/**
+ * Addresses of each registry by status: still available in its pool, kept
+ * aside (reserved), given out. IANA is named "IANA" here.
+ */
+export function getStatusCounts(): { name: string, available: number, reserved: number, delegated: number }[] {
+    if (!table) {
+        return [];
+    }
+    const counts = RIR_NAMES.map((n, code) => ({ name: code === 0 ? "IANA" : n, available: 0, reserved: 0, delegated: 0 }));
+    for (let i = 0; i < table.start.length; i++) {
+        const n = table.end[i] - table.start[i] + 1;
+        const c = counts[table.code[i]];
+        if (table.status[i] === STATUS_AVAILABLE) {
+            c.available += n;
+        } else if (table.status[i] === STATUS_RESERVED) {
+            c.reserved += n;
+        } else {
+            c.delegated += n;
+        }
+    }
+    return counts;
+}
+
+/**
+ * Ranges with a status, of one registry ("APNIC"...) or all ("" or null), flat
+ * (start, end, start, end...) in address order, contiguous ones merged.
+ */
+export function getStatusRanges(status: number, rir: string): number[] {
+    const ranges: number[] = [];
+    if (!table) {
+        return ranges;
+    }
+    const code = rir ? RIR_NAMES.indexOf(rir) : -1;
+    for (let i = 0; i < table.start.length; i++) {
+        if (table.status[i] !== status || (code >= 0 && table.code[i] !== code) || (rir === "IANA" && table.code[i] !== 0)) {
+            continue;
+        }
+        const n = ranges.length;
+        if (n > 0 && ranges[n - 1] + 1 === table.start[i]) {
+            ranges[n - 1] = table.end[i];
+        } else {
+            ranges.push(table.start[i], table.end[i]);
+        }
+    }
+    return ranges;
 }

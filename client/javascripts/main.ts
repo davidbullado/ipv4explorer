@@ -353,6 +353,9 @@ window.onload = function () {
     if (/^AS[0-9]{1,10}$/i.test(initialSelection)) {
         // a network from a shared link (@ip=AS15169): highlight its blocks
         showNetwork(Number(initialSelection.slice(2)));
+    } else if (/^available:(ARIN|RIPE|APNIC|LACNIC|AFRINIC|IANA)$/.test(initialSelection)) {
+        // a registry's free blocks, from a shared link (@ip=available:APNIC)
+        showAvailable(initialSelection.slice(10));
     } else if (/^country:[A-Za-z]{2}$/.test(initialSelection)) {
         // a country from a shared link (@ip=country:FR)
         showCountry(initialSelection.slice(8));
@@ -1275,6 +1278,7 @@ interface IStats {
     organisations: { name: string, networks: number, count: number }[];
     countries: { code: string, name: string, count: number }[];
     registries: { name: string, count: number }[];
+    available: { name: string, available: number, reserved: number }[];
 }
 
 interface ICountryBlocks {
@@ -1311,6 +1315,12 @@ function formatBig(n: number): string {
 
 function formatPercent(part: number, total: number): string {
     const p = part / total * 100;
+    if (part === 0) {
+        return "0%";
+    }
+    if (p < 0.01) {
+        return "<0.01%";
+    }
     return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + "%";
 }
 
@@ -1322,7 +1332,11 @@ export function openStats() {
         renderStats();
     } else {
         statsElement.querySelector(".stats-intro").textContent = "Loading...";
-        queryJson("/search/stats", (data: IStats) => {
+        // versioned like the tiles and the page script: a cached answer from
+        // before a deploy or a data refresh is never reused
+        const script = document.querySelector("script[src*='bundle.js']") as HTMLScriptElement;
+        const codeVersion = script ? (/[?&]v=([0-9a-f]+)/.exec(script.src) || ["", ""])[1] : "";
+        queryJson(`/search/stats?v=${tileVersion}-${codeVersion}`, (data: IStats) => {
             statsData = data;
             renderStats();
         });
@@ -1425,6 +1439,26 @@ function renderStats() {
         const max = d.countries[0] ? d.countries[0].count : 1;
         d.countries.forEach((c, i) => list.appendChild(statsRow(i + 1, c.name, "", c.code, c.count, max,
             d.total, null, pick(() => showCountry(c.code, back)))));
+    } else if (statsTab === "available") {
+        d.available = d.available || [];
+        const free = d.available.reduce((sum, r) => sum + r.available, 0);
+        const aside = d.available.filter((r) => r.name !== "IANA").reduce((sum, r) => sum + r.reserved, 0);
+        intro.textContent = `Addresses still free in the registries' pools: ${formatBig(free)}, `
+            + `${formatPercent(free, d.total)} of the IPv4 space. They are handed out in small blocks `
+            + "to newcomers, often through a waiting list.";
+        const max = Math.max(1, ...d.available.map((r) => r.available));
+        d.available.filter((r) => r.name !== "IANA" || r.available > 0).forEach((r, i) => {
+            // IANA's reserved space is the technical ranges, not a pool kept aside
+            const sub = r.reserved && r.name !== "IANA" ? `+ ${formatBig(r.reserved)} kept aside` : "";
+            list.appendChild(statsRow(i + 1, r.name, sub, null, r.available, max, d.total,
+                REGISTRY_COLORS[r.name] || REGISTRY_COLORS.Reserved,
+                r.available ? pick(() => showAvailable(r.name, back)) : null));
+        });
+        note.textContent = `Kept aside (${formatBig(aside)}): space a registry does not hand out yet, `
+            + "such as returned blocks in quarantine. Not counted at all: the ranges IANA reserves "
+            + "(private networks, multicast, future use...). Source: NRO statistics of the day. "
+            + "Click a registry to highlight its free blocks on the map.";
+        return;
     } else {
         intro.textContent = "The whole IPv4 space by the registry each range is delegated to (NRO statistics). "
             + "Reserved: private, multicast, future use and space not delegated yet.";
@@ -1460,6 +1494,21 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
         closeStats();
     }
 }, true);
+
+/** highlight the blocks still free in a registry's pool */
+function showAvailable(rir: string, back: IBack = null) {
+    queryJson(`/search/available?rir=${encodeURIComponent(rir)}`, (a: ICountryBlocks) => {
+        const title = `Available at ${a.name}`;
+        highlightBlocks(a.blocks, title);
+        updateQueryParamIp("available:" + rir);
+        const container = showPanelText(title);
+        addBackButton(container, back);
+        const p = document.createElement("p");
+        p.textContent = "Still free in the registry's pool (NRO statistics of the day).";
+        detailSection(container, "Status").appendChild(p);
+        renderHighlightDetails(container, a, { label: `Back to ${title}`, go: () => showAvailable(rir, back) });
+    });
+}
 
 /** highlight the blocks of a country */
 function showCountry(code: string, back: IBack = null) {

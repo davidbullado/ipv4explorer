@@ -3,7 +3,7 @@
  */
 import express = require("express");
 import { searchASN, getASNBlocks, getNameBlocks } from "../ip2lite/asnIndex";
-import { getStats, getCountryBlocks } from "../ip2lite/stats";
+import { getStats, getCountryBlocks, getAvailableBlocks } from "../ip2lite/stats";
 
 const router: express.Router = express.Router();
 
@@ -39,6 +39,15 @@ router.get("/country/:code", (req: express.Request, res: express.Response) => {
         return res.status(404).json({ error: "Unknown country" });
     }
     res.json(blocks);
+});
+
+// /search/available?rir=APNIC: blocks still free in a registry's pool (all without rir)
+router.get("/available", (req: express.Request, res: express.Response) => {
+    const rir = typeof req.query.rir === "string" ? req.query.rir : "";
+    if (rir && ["ARIN", "RIPE", "APNIC", "LACNIC", "AFRINIC", "IANA"].indexOf(rir) < 0) {
+        return res.status(400).json({ error: "Unknown registry" });
+    }
+    res.json(getAvailableBlocks(rir));
 });
 
 // /search/asn/15169: blocks of this network
