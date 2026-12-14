@@ -45,3 +45,11 @@ if systemctl list-unit-files ipv4explorer.service >/dev/null 2>&1; then
   systemctl disable --now --quiet ipv4explorer.service 2>/dev/null || true
 fi
 echo "Switched to port $next"
+
+# the tile version changed (new data or code): fill Cloudflare's cache with the
+# low zoom tiles again, in the background (about 6 minutes)
+APP_DIR=$(cd "$(dirname "$0")/.." && pwd)
+systemd-run --quiet --unit=ipv4explorer-prewarm --collect \
+  "$APP_DIR/deploy/prewarm-cache.sh" 6 >/dev/null 2>&1 \
+  && echo "Warming Cloudflare's cache in the background (journalctl -u ipv4explorer-prewarm)" \
+  || echo "Cache warming already running"
