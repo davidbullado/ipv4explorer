@@ -157,25 +157,21 @@ export function rangeToCidrs(start: number, end: number): [number, number][] {
 }
 
 /** CIDR blocks of flat sorted ranges, at most max of them */
-function toBlocks(ranges: number[], max: number): { blocks: [number, number][], truncated: boolean, largest: string[] } {
-    const blocks: [number, number][] = [];
-    let truncated = false;
+export function toBlocks(ranges: number[], max: number): { blocks: [number, number][], truncated: boolean, largest: string[] } {
+    let blocks: [number, number][] = [];
     for (let i = 0; i < ranges.length; i += 2) {
         for (const b of rangeToCidrs(ranges[i], ranges[i + 1])) {
-            if (blocks.length >= max) {
-                truncated = true;
-                break;
-            }
             blocks.push(b);
         }
-        if (truncated) {
-            break;
-        }
     }
-    const largest = blocks.slice()
-        .sort((a, b) => a[1] - b[1] || a[0] - b[0])
-        .slice(0, 8)
-        .map((b) => toIP(b[0]) + "/" + b[1]);
+    const bySize = blocks.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    const largest = bySize.slice(0, 8).map((b) => toIP(b[0]) + "/" + b[1]);
+    // too many: keep the largest ones (the smallest are not visible anyway
+    // at the zoom where the whole set fits), back in address order
+    const truncated = blocks.length > max;
+    if (truncated) {
+        blocks = bySize.slice(0, max).sort((a, b) => a[0] - b[0]);
+    }
     return { blocks, truncated, largest };
 }
 
@@ -217,4 +213,22 @@ export function getASNBlocks(asn: number, max: number = 20000): IASNBlocks {
         return null;
     }
     return Object.assign(summary(e), toBlocks(e.ranges, max));
+}
+
+/** the largest networks, by number of addresses */
+export function topNetworks(limit: number = 20): { asn: number, name: string, count: number }[] {
+    return entries.slice(0, limit).map((e) => ({ asn: e.asn, name: e.name, count: e.count }));
+}
+
+/** the largest organisations: every network sharing a name, together */
+export function topOrganisations(limit: number = 20): { name: string, networks: number, count: number }[] {
+    const groups: IASNGroup[] = [];
+    byName.forEach((list) => groups.push(group(list)));
+    return groups.sort((a, b) => b.count - a.count).slice(0, limit)
+        .map((g) => ({ name: g.name, networks: g.asns.length, count: g.count }));
+}
+
+/** addresses announced by a network (ASN) */
+export function announcedCount(): number {
+    return entries.reduce((sum, e) => sum + e.count, 0);
 }

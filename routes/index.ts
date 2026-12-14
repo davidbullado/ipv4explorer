@@ -6,6 +6,7 @@ import { IPv4 } from '../ipv4/index';
 import { IPv4Range } from '../ipv4/ipv4';
 import { getBlockInfo, IBlockInfo } from '../build-tiles/blockInfo';
 import { getASNBlocks, getNameBlocks } from '../ip2lite/asnIndex';
+import { getCountryBlocks } from '../ip2lite/stats';
 
 const SITE_DESCRIPTION = 'All 4,294,967,296 IPv4 addresses on one map: registries, countries '
     + 'and networks, from the whole Internet down to a single address.';
@@ -35,6 +36,15 @@ function describe(selection: string): { title: string, description: string } {
                 return { title: `AS${net.asn} ${net.name}`,
                     description: `${net.name} (AS${net.asn}): ${net.count.toLocaleString('en-US')} IPv4 addresses `
                         + `in ${net.ranges.toLocaleString('en-US')} ranges, highlighted on the map of the IPv4 space.` };
+            }
+        }
+        const country = /^country:([A-Za-z]{2})$/.exec(selection);
+        if (country) {
+            const c = getCountryBlocks(country[1], 0);
+            if (c) {
+                return { title: c.name,
+                    description: `${c.name}: ${c.count.toLocaleString('en-US')} IPv4 addresses (IP2Location LITE geolocation), `
+                        + 'highlighted on the map of the IPv4 space.' };
             }
         }
         if (/^name:/.test(selection)) {

@@ -353,6 +353,9 @@ window.onload = function () {
     if (/^AS[0-9]{1,10}$/i.test(initialSelection)) {
         // a network from a shared link (@ip=AS15169): highlight its blocks
         showNetwork(Number(initialSelection.slice(2)));
+    } else if (/^country:[A-Za-z]{2}$/.test(initialSelection)) {
+        // a country from a shared link (@ip=country:FR)
+        showCountry(initialSelection.slice(8));
     } else if (/^name:/.test(initialSelection)) {
         // every network with a name, from a shared link (@ip=name:...)
         showNetworkName(initialSelection.slice(5).replace(/\+/g, " "));
@@ -873,7 +876,7 @@ function renderHighlightDetails(container: HTMLElement, info: { count: number, r
     if (info.truncated) {
         const more = document.createElement("p");
         more.className = "more";
-        more.textContent = `Only the first ${info.blocks.length.toLocaleString("en-US")} blocks are drawn.`;
+        more.textContent = `Only the largest ${info.blocks.length.toLocaleString("en-US")} blocks are drawn.`;
         addresses.appendChild(more);
     }
     const ul = document.createElement("ul");
@@ -1211,6 +1214,7 @@ aboutElement.addEventListener("click", (e: MouseEvent) => {
 const clickActions: { [name: string]: (el: HTMLElement) => void } = {
     openAbout: () => openAbout(),
     closeAbout: () => closeAbout(),
+    closeStats: () => closeStats(),
     whoisClick: () => whoisClick(),
     whoisExpandClick: () => whoisExpandClick(),
     whoisCopyClick: () => whoisCopyClick(),
@@ -1257,3 +1261,240 @@ document.querySelectorAll(".legend-layout button").forEach((b) => {
 document.querySelector("#search input").addEventListener("input", () => {
     document.getElementById("notice").hidden = true;
 });
+
+// ---------------------------------------------------------------------------
+// Statistics: rankings of networks, countries and registries, as bars.
+// A click on a network or a country highlights its blocks on the map.
+// ---------------------------------------------------------------------------
+
+interface IStats {
+    total: number;
+    located: number;
+    announced: number;
+    networks: { asn: number, name: string, count: number }[];
+    organisations: { name: string, networks: number, count: number }[];
+    countries: { code: string, name: string, count: number }[];
+    registries: { name: string, count: number }[];
+}
+
+interface ICountryBlocks {
+    code: string;
+    name: string;
+    count: number;
+    ranges: number;
+    blocks: [number, number][];
+    truncated: boolean;
+    largest: string[];
+}
+
+// map colors of the registries (same as the tiles and the legend)
+const REGISTRY_COLORS: { [name: string]: string } = {
+    ARIN: "#eda100", RIPE: "#6250d6", APNIC: "#e34948", LACNIC: "#008300", AFRINIC: "#1baf7a", Reserved: "#c3c2b7",
+};
+
+const statsElement: HTMLElement = document.getElementById("stats");
+let statsData: IStats = null;
+let statsTab: string = "networks";
+let statsGroup: string = "organisation";
+let focusBeforeStats: HTMLElement = null;
+
+/** 1.5 billion, 214.8 million, 98,304 */
+function formatBig(n: number): string {
+    if (n >= 1e9) {
+        return (n / 1e9).toFixed(2) + " billion";
+    }
+    if (n >= 1e6) {
+        return (n / 1e6).toFixed(1) + " million";
+    }
+    return n.toLocaleString("en-US");
+}
+
+function formatPercent(part: number, total: number): string {
+    const p = part / total * 100;
+    return (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : p.toFixed(2)) + "%";
+}
+
+export function openStats() {
+    focusBeforeStats = document.activeElement as HTMLElement;
+    statsElement.hidden = false;
+    (statsElement.querySelector(".about-close") as HTMLElement).focus();
+    if (statsData) {
+        renderStats();
+    } else {
+        statsElement.querySelector(".stats-intro").textContent = "Loading...";
+        queryJson("/search/stats", (data: IStats) => {
+            statsData = data;
+            renderStats();
+        });
+    }
+}
+
+export function closeStats() {
+    statsElement.hidden = true;
+    focusBeforeStats && focusBeforeStats.focus();
+}
+
+/** a ranking row: rank, name, details, bar (share of the largest), value */
+function statsRow(rank: number, name: string, sub: string, flag: string, count: number, max: number,
+                  total: number, color: string, onClick: () => void): HTMLLIElement {
+    const li = document.createElement("li");
+    const row: HTMLElement = document.createElement(onClick ? "button" : "div");
+    row.className = "stats-row";
+    if (onClick) {
+        (row as HTMLButtonElement).type = "button";
+        row.title = "Highlight on the map";
+        row.addEventListener("click", onClick);
+    }
+    const r = document.createElement("span");
+    r.className = "stats-rank";
+    r.textContent = String(rank);
+    const n = document.createElement("span");
+    n.className = "stats-name";
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = name;
+    n.appendChild(label);
+    if (flag && /^[A-Z]{2}$/.test(flag)) {
+        const f = document.createElement("span");
+        f.className = "flag fi fi-" + flag.toLowerCase();
+        f.setAttribute("aria-hidden", "true");
+        n.appendChild(f);
+    }
+    if (sub) {
+        const s = document.createElement("span");
+        s.className = "sub";
+        s.textContent = sub;
+        n.appendChild(s);
+    }
+    const v = document.createElement("span");
+    v.className = "stats-value";
+    v.textContent = `${formatBig(count)} · ${formatPercent(count, total)}`;
+    const bar = document.createElement("span");
+    bar.className = "stats-bar";
+    bar.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("span");
+    fill.style.width = Math.max(count / max * 100, 0.5) + "%";
+    if (color) {
+        fill.style.setProperty("--bar", color);
+    }
+    bar.appendChild(fill);
+    row.appendChild(r);
+    row.appendChild(n);
+    row.appendChild(v);
+    row.appendChild(bar);
+    li.appendChild(row);
+    return li;
+}
+
+function renderStats() {
+    const d = statsData;
+    const list: HTMLElement = statsElement.querySelector(".stats-list");
+    const intro: HTMLElement = statsElement.querySelector(".stats-intro");
+    const note: HTMLElement = statsElement.querySelector(".stats-note");
+    const options: HTMLElement = statsElement.querySelector(".stats-options");
+    list.textContent = "";
+    statsElement.querySelectorAll(".stats-tabs button").forEach((b) => {
+        b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === statsTab));
+    });
+    options.hidden = statsTab !== "networks";
+    options.querySelectorAll("button").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-group") === statsGroup));
+    });
+    const back: IBack = { label: "Statistics", go: openStats };
+    const pick = (go: () => void) => () => {
+        closeStats();
+        go();
+    };
+
+    if (statsTab === "networks" && statsGroup === "asn") {
+        intro.textContent = "The 20 networks (ASN) announcing the most IPv4 addresses. "
+            + "Percentages are shares of the whole IPv4 space.";
+        const max = d.networks[0] ? d.networks[0].count : 1;
+        d.networks.forEach((n, i) => list.appendChild(statsRow(i + 1, n.name, `AS${n.asn}`, null, n.count, max,
+            d.total, null, pick(() => showNetwork(n.asn, back)))));
+    } else if (statsTab === "networks") {
+        intro.textContent = "The 20 organisations announcing the most IPv4 addresses, all their networks (ASN) "
+            + "together. Percentages are shares of the whole IPv4 space.";
+        const max = d.organisations[0] ? d.organisations[0].count : 1;
+        d.organisations.forEach((o, i) => list.appendChild(statsRow(i + 1, o.name,
+            o.networks > 1 ? `${o.networks} networks` : "", null, o.count, max, d.total, null,
+            pick(() => showNetworkName(o.name, back)))));
+    } else if (statsTab === "countries") {
+        intro.textContent = "The 20 countries with the most IPv4 addresses, according to IP2Location LITE "
+            + "geolocation. Percentages are shares of the whole IPv4 space.";
+        const max = d.countries[0] ? d.countries[0].count : 1;
+        d.countries.forEach((c, i) => list.appendChild(statsRow(i + 1, c.name, "", c.code, c.count, max,
+            d.total, null, pick(() => showCountry(c.code, back)))));
+    } else {
+        intro.textContent = "The whole IPv4 space by the registry each range is delegated to (NRO statistics). "
+            + "Reserved: private, multicast, future use and space not delegated yet.";
+        const max = Math.max(...d.registries.map((r) => r.count));
+        d.registries.forEach((r, i) => list.appendChild(statsRow(i + 1, r.name, "", null, r.count, max,
+            d.total, REGISTRY_COLORS[r.name] || null, null)));
+    }
+    note.textContent = `Out of ${formatBig(d.total)} IPv4 addresses, ${formatBig(d.announced)} are announced `
+        + `by a network and ${formatBig(d.located)} have a country. `
+        + "Click a network or a country to highlight it on the map.";
+}
+
+statsElement.querySelectorAll(".stats-tabs button").forEach((b) => {
+    b.addEventListener("click", () => {
+        statsTab = b.getAttribute("data-tab");
+        renderStats();
+    });
+});
+statsElement.querySelectorAll(".stats-options button").forEach((b) => {
+    b.addEventListener("click", () => {
+        statsGroup = b.getAttribute("data-group");
+        renderStats();
+    });
+});
+statsElement.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === statsElement) {
+        closeStats();
+    }
+});
+document.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !statsElement.hidden) {
+        e.stopImmediatePropagation();
+        closeStats();
+    }
+}, true);
+
+/** highlight the blocks of a country */
+function showCountry(code: string, back: IBack = null) {
+    queryJson(`/search/country/${encodeURIComponent(code)}`, (c: ICountryBlocks) => {
+        highlightBlocks(c.blocks, c.name);
+        updateQueryParamIp("country:" + c.code);
+        const container = showPanelText(c.name);
+        addBackButton(container, back);
+        const p = document.createElement("p");
+        p.className = "stats-country";
+        const flag = document.createElement("span");
+        flag.className = "flag fi fi-" + c.code.toLowerCase();
+        flag.setAttribute("aria-hidden", "true");
+        p.appendChild(flag);
+        p.appendChild(document.createTextNode(" " + c.code + " (IP2Location LITE geolocation)"));
+        detailSection(container, "Country").appendChild(p);
+        renderHighlightDetails(container, c, { label: `Back to ${c.name}`, go: () => showCountry(code, back) });
+    });
+}
+
+const StatsControl = L.Control.extend({
+    onAdd: function () {
+        const container: HTMLElement = L.DomUtil.create("div", "leaflet-bar stats-control");
+        const button: HTMLAnchorElement = L.DomUtil.create("a", "", container) as HTMLAnchorElement;
+        button.href = "#";
+        button.title = "Statistics: largest networks and countries";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "Statistics");
+        button.innerHTML = '<i class="fa fa-bar-chart" aria-hidden="true"></i>';
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.on(button, "click", (e: Event) => {
+            L.DomEvent.preventDefault(e);
+            openStats();
+        });
+        return container;
+    }
+});
+new StatsControl({ position: "topleft" }).addTo(mymap);
