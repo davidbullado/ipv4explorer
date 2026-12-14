@@ -34,7 +34,7 @@ let initZoomLevel = parseInt(document.getElementById("zoomlevel").innerText) || 
 
 // the version changes with the data: tiles can be cached until then
 const tileVersion: string = encodeURIComponent(document.getElementById("tileversion").textContent.trim());
-L.tileLayer((curve === "hilbert" ? "/tiles/hilbert" : "/tiles") + "/{z}/{x}/{y}.svg?v=" + tileVersion, {
+const tileLayer: L.TileLayer = L.tileLayer((curve === "hilbert" ? "/tiles/hilbert" : "/tiles") + "/{z}/{x}/{y}.svg?v=" + tileVersion, {
 	maxZoom: 16,
 	// required credit for the IP2Location LITE data (CC BY-SA 4.0)
 	attribution: 'Data: <a href="https://lite.ip2location.com" target="_blank" rel="noopener">IP2Location LITE</a>',
@@ -401,6 +401,18 @@ function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
         showAddressDetails(ip);
     });
     content.appendChild(link);
+    // magnifier: zoom in one level at a time down to the address itself
+    const zoomButton = document.createElement("button");
+    zoomButton.type = "button";
+    zoomButton.className = "visitor-zoom";
+    zoomButton.title = "Zoom in step by step down to this address";
+    zoomButton.setAttribute("aria-label", zoomButton.title);
+    const icon = document.createElement("i");
+    icon.className = "fa fa-search-plus";
+    icon.setAttribute("aria-hidden", "true");
+    zoomButton.appendChild(icon);
+    zoomButton.addEventListener("click", () => zoomStepByStep(ip));
+    content.appendChild(zoomButton);
 
     visitorMarker && mymap.removeLayer(visitorMarker);
     visitorMarker = L.marker(latlng).addTo(mymap);
@@ -408,6 +420,52 @@ function showVisitor(ip: IPv4, zoom: number = initZoomLevel) {
 }
 
 /** select a single address (its tile at the deepest zoom) and show its details */
+// zoom in step by step: each level is shown until its tiles are loaded;
+// any action of the visitor on the map stops it
+let zoomRun: number = 0;
+
+function zoomStepByStep(ip: IPv4) {
+    const run = ++zoomRun;
+    const latlng: L.LatLng = getLatLng(mymap, castLPoint(ip.pPoint), 0.5);
+    const next = () => {
+        if (run !== zoomRun) {
+            return;
+        }
+        const z: number = mymap.getZoom();
+        if (z >= mymap.getMaxZoom()) {
+            zoomRun++;
+            showAddressDetails(ip);
+            return;
+        }
+        mymap.once("zoomend", () => {
+            // wait for the tiles of this level (at most 0.8 s), then pause a little
+            const start = Date.now();
+            const wait = () => {
+                if (run !== zoomRun) {
+                    return;
+                }
+                if ((tileLayer as any).isLoading() && Date.now() - start < 800) {
+                    window.setTimeout(wait, 80);
+                } else {
+                    window.setTimeout(next, 250);
+                }
+            };
+            wait();
+        });
+        mymap.setView(latlng, z + 1, { animate: true });
+    };
+    next();
+}
+
+["mousedown", "wheel", "touchstart", "keydown"].forEach((type) => {
+    mymap.getContainer().addEventListener(type, (e: Event) => {
+        // a click in the popup (the magnifier itself) does not stop it
+        if (!(e.target as HTMLElement).closest(".leaflet-popup")) {
+            zoomRun++;
+        }
+    }, { passive: true });
+});
+
 function showAddressDetails(ip: IPv4) {
     clearSelection();
     queryJson(`/block/range/${ip}/32`, selectBlock);

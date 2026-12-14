@@ -866,3 +866,20 @@ a {
 .menu .btn {
     white-space: nowrap;
 }
+
+/* "zoom in step by step" magnifier, after the address in "You are here" */
+.visitor-zoom {
+    margin-left: 6px;
+    padding: 1px 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    color: #0077b6;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.visitor-zoom:hover,
+.visitor-zoom:focus-visible {
+    background: #e8f2f8;
+}
