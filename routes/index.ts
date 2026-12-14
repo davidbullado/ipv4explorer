@@ -151,6 +151,11 @@ router.get('/@zoom=:zoom', (req: express.Request, res: express.Response) => {
         canonical: res.locals.siteUrl + '/', myip: myIp(req), zoomlevel: req.params.zoom });
 });
 router.get('/@ip=:ip&zoom=:zoom', renderShared);
+// a selection without a zoom level (the map did not zoom since the page loaded)
+router.get('/@ip=:ip', (req: express.Request, res: express.Response) => {
+    req.params.zoom = String(canonicalZoom(String(req.params.ip)));
+    renderShared(req, res);
+});
 
 router.get('/ip', (req: express.Request, res: express.Response) => {
     // the visitor's address (IPv4 or IPv6), used by the "You are here" button

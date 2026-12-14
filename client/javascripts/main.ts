@@ -791,15 +791,28 @@ function formatCount(n: number): string {
 }
 
 /** search networks by number ("AS15169") or name ("google") */
+interface ICountryMatch {
+    code: string;
+    name: string;
+    count: number;
+    exact: boolean;
+}
+
 function searchNetworks(q: string) {
-    queryJson(`/search/asn?q=${encodeURIComponent(q)}`, (resp: { results: IASNGroup[] }) => {
+    queryJson(`/search/asn?q=${encodeURIComponent(q)}`, (resp: { results: IASNGroup[], countries?: ICountryMatch[] }) => {
         const results = resp.results;
-        if (!results.length) {
-            showNotice(`No IP address, domain or network matches "${q}".`);
-        } else if (results.length === 1) {
-            openGroup(results[0], null);
+        const countries = resp.countries || [];
+        const others = results.length + countries.length > 1;
+        const back: IBack = others ? { label: `All results for "${q}"`, go: () => showNetworkList(q, results, countries) } : null;
+        if (countries.length && countries[0].exact) {
+            // "France", "FR": the country itself, the other results one click away
+            showCountry(countries[0].code, back);
+        } else if (!results.length && !countries.length) {
+            showNotice(`No IP address, domain, network or country matches "${q}".`);
+        } else if (!others) {
+            results.length ? openGroup(results[0], null) : showCountry(countries[0].code);
         } else {
-            showNetworkList(q, results);
+            showNetworkList(q, results, countries);
         }
     });
 }
@@ -830,16 +843,27 @@ function listButton(name: string, value: string, onClick: () => void): HTMLLIEle
     return li;
 }
 
-function showNetworkList(q: string, results: IASNGroup[]) {
-    const container = showPanelText(`Networks matching "${q}"`);
+function showNetworkList(q: string, results: IASNGroup[], countries: ICountryMatch[] = []) {
+    const container = showPanelText(`Results for "${q}"`);
+    const back: IBack = { label: `All results for "${q}"`, go: () => showNetworkList(q, results, countries) };
+    if (countries.length) {
+        const cl = document.createElement("ul");
+        cl.className = "net-list";
+        for (const c of countries) {
+            cl.appendChild(listButton(c.name, `Country · ${formatCount(c.count)}`, () => showCountry(c.code, back)));
+        }
+        detailSection(container, countries.length > 1 ? "Countries" : "Country").appendChild(cl);
+    }
+    if (!results.length) {
+        return;
+    }
     const ul = document.createElement("ul");
     ul.className = "net-list";
-    const back: IBack = { label: `All results for "${q}"`, go: () => showNetworkList(q, results) };
     for (const g of results) {
         const which = g.asns.length === 1 ? `AS${g.asns[0]}` : `${g.asns.length} networks`;
         ul.appendChild(listButton(g.name, `${which} · ${formatCount(g.count)}`, () => openGroup(g, back)));
     }
-    detailSection(container, results.length >= 20 ? "Largest 20 results" : `${results.length} results`).appendChild(ul);
+    detailSection(container, results.length >= 20 ? "Networks (largest 20)" : results.length > 1 ? `${results.length} networks` : "Network").appendChild(ul);
 }
 
 /** highlight the blocks, fit the map to them, unless the view is kept */
@@ -1218,6 +1242,12 @@ const clickActions: { [name: string]: (el: HTMLElement) => void } = {
     openAbout: () => openAbout(),
     closeAbout: () => closeAbout(),
     closeStats: () => closeStats(),
+    openWelcome: () => openWelcome(),
+    closeWelcome: () => closeWelcome(),
+    welcomeAbout: () => {
+        closeWelcome();
+        openAbout();
+    },
     whoisClick: () => whoisClick(),
     whoisExpandClick: () => whoisExpandClick(),
     whoisCopyClick: () => whoisCopyClick(),
@@ -1547,3 +1577,79 @@ const StatsControl = L.Control.extend({
     }
 });
 new StatsControl({ position: "topleft" }).addTo(mymap);
+
+// ---------------------------------------------------------------------------
+// Welcome card (first visit) and search examples
+// ---------------------------------------------------------------------------
+
+const WELCOME_KEY = "ipv4explorer.welcomed";
+const welcomeElement: HTMLElement = document.getElementById("welcome");
+const searchInput: HTMLInputElement = document.querySelector("#search input");
+const searchExamples: HTMLElement = document.getElementById("search-examples");
+
+export function openWelcome() {
+    welcomeElement.hidden = false;
+    (welcomeElement.querySelector(".welcome-start") as HTMLElement).focus();
+}
+
+export function closeWelcome() {
+    welcomeElement.hidden = true;
+    try {
+        window.localStorage.setItem(WELCOME_KEY, "1");
+    } catch (e) {
+        // not remembered: shown again next time
+    }
+}
+
+/** first visit, on the plain home page (not a shared link, not a layout switch) */
+function welcomeIfNew() {
+    const selection = isIPv4(initialSelection) ? sharedAddress : initialSelection !== "" && !visitorIPv6;
+    if (selection || initialRange || keepView) {
+        return;
+    }
+    let seen = false;
+    try {
+        seen = window.localStorage.getItem(WELCOME_KEY) === "1";
+    } catch (e) {
+        seen = false;
+    }
+    if (!seen) {
+        openWelcome();
+    }
+}
+window.addEventListener("load", () => window.setTimeout(welcomeIfNew, 0));
+
+/** an example search, from the welcome card or under the search bar */
+function runExample(term: string) {
+    closeWelcome();
+    searchExamples.hidden = true;
+    searchInput.value = term;
+    searchInput.blur();
+    addMarkerForIP(term);
+}
+
+document.querySelectorAll("[data-example]").forEach((b) => {
+    // mousedown would blur the search field and hide the examples before the click
+    b.addEventListener("mousedown", (e: Event) => e.preventDefault());
+    b.addEventListener("click", () => runExample(b.getAttribute("data-example")));
+});
+
+// examples under the search bar while it is empty
+const toggleExamples = () => {
+    searchExamples.hidden = !(document.activeElement === searchInput && searchInput.value === "");
+};
+searchInput.addEventListener("focus", toggleExamples);
+searchInput.addEventListener("input", toggleExamples);
+searchInput.addEventListener("blur", () => { searchExamples.hidden = true; });
+
+welcomeElement.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === welcomeElement) {
+        closeWelcome();
+    }
+});
+document.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Escape" && !welcomeElement.hidden) {
+        e.stopImmediatePropagation();
+        closeWelcome();
+    }
+}, true);

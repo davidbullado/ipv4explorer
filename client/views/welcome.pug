@@ -1,0 +1,44 @@
+div#welcome.about(role='dialog' aria-modal='true' aria-labelledby='welcome-title' hidden)
+  div.about-panel.welcome-panel
+    div.welcome-content
+      button.about-close(type='button' data-ui='closeWelcome' aria-label='Close') ×
+      h2#welcome-title Every IPv4 address on one map
+      p.welcome-lead
+        | The Internet has 4,294,967,296 IPv4 addresses. This map shows all of them,
+        | and who is in charge of each block.
+      ul.welcome-tips
+        li
+          span.welcome-swatches(aria-hidden='true')
+            span(style='background:#eda100')
+            span(style='background:#6250d6')
+            span(style='background:#e34948')
+          span
+            b Each square is a block of addresses.
+            |  Its color is the registry managing it. Zoom in to go down to a single address.
+        li
+          i.fa.fa-mouse-pointer(aria-hidden='true')
+          span
+            b Click a square
+            |  to see its owner, country and whois record.
+        li
+          i.fa.fa-search(aria-hidden='true')
+          span
+            b Search
+            |  an address, a block, a domain, a network or a country.
+        li
+          i.fa.fa-bar-chart(aria-hidden='true')
+          span
+            b Statistics
+            |  rank the largest networks and countries;
+            |
+            i.fa.fa-crosshairs(aria-hidden='true')
+            |  shows where you are.
+      div.welcome-examples
+        span Try:
+        button(type='button' data-example='8.8.8.8') 8.8.8.8
+        button(type='button' data-example='Google') Google
+        button(type='button' data-example='AS16509') AS16509
+        button(type='button' data-example='France') France
+      div.welcome-actions
+        button.welcome-start(type='button' data-ui='closeWelcome') Explore the map
+        button.welcome-more(type='button' data-ui='welcomeAbout') How to read the map

@@ -9,8 +9,18 @@ block content
       p
         | Search an IP address, a CIDR block, a domain name or a network (AS number or organisation),
         | rank the largest networks and countries, and see the space still available in each registry.
+  button#brand(type='button' data-ui='openWelcome' title='What is this map?')
+    span.brand-name IPv4 Explorer
+    span.brand-tagline Every IPv4 address on one map
   div#search
-    input(type='text' data-ui='search' enterkeyhint='search' placeholder="IP, block, domain or network" title="e.g. 8.8.8.8, 1.1.0.0/16, google.com, AS15169 or Google" aria-label="Search")
+    input(type='text' data-ui='search' enterkeyhint='search' placeholder="IP, network or country" title="e.g. 8.8.8.8, 1.1.0.0/16, google.com, AS15169, Google or France" aria-label="Search")
+    div#search-examples(hidden)
+      span Try:
+      button(type='button' data-example='8.8.8.8') 8.8.8.8
+      button(type='button' data-example='1.1.0.0/16') 1.1.0.0/16
+      button(type='button' data-example='google.com') google.com
+      button(type='button' data-example='Amazon') Amazon
+      button(type='button' data-example='Japan') Japan
   div#highlight-chip(role='status' hidden)
     span.highlight-swatch(aria-hidden='true')
     span.highlight-label
@@ -28,3 +38,4 @@ block content
   include legend.pug
   include about.pug
   include stats.pug
+  include welcome.pug
