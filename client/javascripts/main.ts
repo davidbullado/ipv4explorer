@@ -1504,8 +1504,8 @@ function renderStats() {
             o.networks > 1 ? `${o.networks} networks` : "", null, o.count, max, d.total, null,
             pick(() => showNetworkName(o.name, back)))));
     } else if (statsTab === "countries") {
-        intro.textContent = "The 20 countries with the most IPv4 addresses, according to IP2Location LITE "
-            + "geolocation. Percentages are shares of the whole IPv4 space.";
+        intro.textContent = "The 20 countries and territories with the most IPv4 addresses, according to "
+            + "IP2Location LITE geolocation. Percentages are shares of the whole IPv4 space.";
         const max = d.countries[0] ? d.countries[0].count : 1;
         d.countries.forEach((c, i) => list.appendChild(statsRow(i + 1, c.name, "", c.code, c.count, max,
             d.total, null, pick(() => showCountry(c.code, back)))));
@@ -1538,7 +1538,9 @@ function renderStats() {
     }
     note.textContent = `Out of ${formatBig(d.total)} IPv4 addresses, ${formatBig(d.announced)} are announced `
         + `by a network and ${formatBig(d.located)} have a country. `
-        + "Click a network or a country to highlight it on the map.";
+        + "Click a network or a country to highlight it on the map."
+        + (statsTab === "countries" ? " Names are the common English names of countries and territories, "
+            + "with no position implied on their status or borders." : "");
 }
 
 statsElement.querySelectorAll(".stats-tabs button").forEach((b) => {

@@ -4,6 +4,7 @@ import express = require('express');
 
 import fs = require("fs");
 import { loadRIR } from "./rir";
+import { countryName } from "./countryNames";
 import { recordDataDates } from "./dataInfo";
 import { buildASNIndex } from "./asnIndex";
 import { computeStats } from "./stats";
@@ -89,7 +90,7 @@ export function loadData() {
                 ipRangeStart: new IPv4(Number(row[0])),
                 ipRangeEnd: new IPv4(Number(row[1])),
                 countryCode: row[2],
-                countryLabel: row[3]
+                countryLabel: countryName(row[2], row[3])
             }
         return ipRes;
     });

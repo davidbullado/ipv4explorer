@@ -60,7 +60,9 @@ function buildTileSVG (x: number, y: number, z: number) {
  */
 export function computeTileVersion(dataDates: string[]): string {
     const hash = crypto.createHash("sha1").update(dataDates.join(","));
-    for (const file of ["../build-tiles/tilesvg.js", "../build-tiles/flags.js", "./tiles.js"]) {
+    // the code drawing the tiles, and the names written on them
+    for (const file of ["../build-tiles/tilesvg.js", "../build-tiles/flags.js", "./tiles.js",
+                        "../ip2lite/ip2lite.js", "../ip2lite/countryNames.js"]) {
         const full = path.join(__dirname, file);
         if (fs.existsSync(full)) {
             hash.update(fs.readFileSync(full));
