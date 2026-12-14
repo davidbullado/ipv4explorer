@@ -1672,7 +1672,7 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
 // whole space), the current level marked, a click on a tick zooms there.
 // ---------------------------------------------------------------------------
 
-const SCALE_ROW: number = 11;  // px per zoom level
+const SCALE_ROW: number = 16;  // px per zoom level
 const SCALE_MILESTONES: { [zoom: number]: string } = {
     16: "1 address",
     12: "/24 · 256",

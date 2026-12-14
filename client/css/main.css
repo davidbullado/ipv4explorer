@@ -1289,19 +1289,19 @@ button.stats-row:focus-visible {
 
 .zoom-scale {
     position: relative;
-    width: 30px;
-    height: 176px;  /* 16 levels x 11px, + room for the ends */
-    margin-top: 14px !important;
+    width: 34px;
+    height: 256px;  /* 16 levels x 16px */
+    margin-top: 18px !important;
 }
 
 /* the vertical line */
 .zs-track {
     position: absolute;
     top: 0;
-    left: 14px;
-    width: 2px;
-    border-radius: 1px;
-    background: rgba(255, 255, 255, 0.55);
+    left: 16px;
+    width: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.6);
 }
 
 /* one clickable row per level, centred on its height */
@@ -1310,9 +1310,9 @@ button.stats-row:focus-visible {
     left: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 11px;
-    margin-top: -5px;
+    gap: 8px;
+    height: 16px;
+    margin-top: -8px;
     padding: 0;
     border: 0;
     background: none;
@@ -1322,26 +1322,27 @@ button.stats-row:focus-visible {
 
 .zs-mark {
     flex: none;
-    width: 8px;
+    width: 11px;
     height: 2px;
-    margin-left: 11px;
+    margin-left: 12px;
     border-radius: 1px;
-    background: rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.6);
 }
 
 .zs-major .zs-mark {
-    width: 14px;
-    margin-left: 8px;
-    background: rgba(255, 255, 255, 0.9);
+    width: 21px;
+    height: 3px;
+    margin-left: 7px;
+    background: rgba(255, 255, 255, 0.95);
 }
 
 .zs-label {
-    padding: 1px 5px;
-    border-radius: 3px;
-    background: rgba(16, 20, 27, 0.72);
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(16, 20, 27, 0.75);
     color: #e1e0d9;
-    font-size: 10px;
-    line-height: 1.2;
+    font-size: 12px;
+    line-height: 1.25;
     white-space: nowrap;
 }
 
@@ -1364,13 +1365,13 @@ button.stats-row:focus-visible {
 .zs-thumb {
     position: absolute;
     left: 9px;
-    width: 12px;
-    height: 12px;
-    margin-top: -6px;
-    border: 2px solid #fff;
+    width: 17px;
+    height: 17px;
+    margin-top: -8px;
+    border: 3px solid #fff;
     border-radius: 50%;
     background: #0077b6;
-    box-shadow: 0 0 4px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.6);
     pointer-events: none;
     box-sizing: border-box;
 }
