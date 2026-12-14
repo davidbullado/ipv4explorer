@@ -1,6 +1,14 @@
 extends layout
 
 block content
+  //- what the page is about, for search engines and screen readers (the map is drawn by the script)
+  div.visually-hidden
+    h1= heading
+    p= description
+    if home
+      p
+        | Search an IP address, a CIDR block, a domain name or a network (AS number or organisation),
+        | rank the largest networks and countries, and see the space still available in each registry.
   div#search
     input(type='text' data-ui='search' enterkeyhint='search' placeholder="IP, block, domain or network" title="e.g. 8.8.8.8, 1.1.0.0/16, google.com, AS15169 or Google" aria-label="Search")
   div#highlight-chip(role='status' hidden)

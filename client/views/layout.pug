@@ -1,8 +1,14 @@
 doctype html
-html
+html(lang='en')
   head
+    meta(charset='utf-8')
     title= title
     meta(name='description' content=description)
+    if canonical
+      link(rel='canonical' href=canonical)
+    if noindex
+      meta(name='robots' content='noindex')
+    meta(name='theme-color' content='#10141b')
     meta(property='og:type' content='website')
     meta(property='og:site_name' content='IPv4 Explorer')
     meta(property='og:title' content=title)
@@ -13,6 +19,10 @@ html
     meta(property='og:image:height' content='630')
     meta(property='og:image:alt' content='Map of the IPv4 address space, colored by registry')
     meta(name='twitter:card' content='summary_large_image')
+    if home
+      //- structured data (not executed: allowed by the Content-Security-Policy)
+      script(type='application/ld+json')
+        != JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'IPv4 Explorer', url: siteUrl + '/', description: description, applicationCategory: 'ReferenceApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, author: { '@type': 'Person', name: 'David Bullado' } }).replace(/</g, '\\u003c')
     link(rel='stylesheet', href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', crossorigin='')
     link(rel='stylesheet' href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css' integrity='sha512-SfTiTlX6kk+qitfevl/7LibUOeJWlt9rbyDn92a1DqWOw9vWG2MFoays0sgObmWazO5BQPiFucnnEAjpAB+/Sw==' crossorigin='anonymous' referrerpolicy='no-referrer')
     link(rel='stylesheet' href='https://cdnjs.cloudflare.com/ajax/libs/flag-icons/7.6.0/css/flag-icons.min.css' integrity='sha512-+WVTaUIzUw5LFzqIqXOT3JVAc5SrMuvHm230I9QAZa6s+QRk8NDPswbHo2miIZj3yiFyV9lAgzO1wVrjdoO4tw==' crossorigin='anonymous' referrerpolicy='no-referrer')
