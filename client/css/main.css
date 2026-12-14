@@ -105,17 +105,25 @@ a {
     }
 }
 
+/* enlarged whois: most of the screen, under the search bar */
 #show.full {
-    width: 800px;
-    height: 600px;
-    top: 50%;
+    width: min(1100px, calc(100vw - 48px));
+    height: calc(100vh - 96px);
+    top: 72px;
     left: 50%;
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, 0);
+    box-sizing: border-box;
     z-index: 1500;
 }
 
+.full .content {
+    min-height: 0;
+    overflow: auto;
+}
+
 .full .whois {
-    font-size:80%;
+    font-size: 0.85rem;
+    line-height: 1.45;
 }
 
 @media (max-width : 800px) {
