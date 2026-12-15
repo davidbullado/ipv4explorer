@@ -899,6 +899,25 @@ a {
     background: #ddd;
 }
 
+.highlight-export {
+    margin-right: -4px;
+    font-size: 0.85rem;
+    color: #333;
+}
+
+/* "Export image" and "Remove the highlight" at the end of the panel */
+.highlight-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+[data-ui="exportHighlight"].busy,
+[data-ui="exportHighlight"]:disabled {
+    cursor: progress;
+    opacity: 0.6;
+}
+
 /* whois server choice, next to the whois button */
 .menu .whois-server {
     max-width: 9.5em;
