@@ -35,11 +35,15 @@ fi
 # Sets $changed; fails if the droplet cannot be reached.
 fetch() {
   changed=0
-  local line name file ref code
+  local name file ref code since
   while IFS=: read -r name file; do
     ref=".mirror/$name"; [ -f "$ref" ] || ref="$file"
-    code=$(curl -fsS -R --max-time 300 -H "X-Mirror-Key: $mirror_key" \
-      $([ -f "$ref" ] && echo "-z $ref") -o ".mirror/$name.part" -w '%{http_code}' \
+    # nginx answers 304 only when the date is exactly that of its file: any
+    # other date, older or newer, downloads it (curl -z would skip older files)
+    since=""
+    [ -f "$ref" ] && since="If-Modified-Since: $(date -u -r "$ref" '+%a, %d %b %Y %H:%M:%S GMT')"
+    code=$(curl -fsS -R --max-time 300 -H "X-Mirror-Key: $mirror_key" ${since:+-H "$since"} \
+      -o ".mirror/$name.part" -w '%{http_code}' \
       "$MIRROR_URL/$name") || { rm -f ".mirror/$name.part"; return 1; }
     if [ "$code" = 200 ]; then
       mv ".mirror/$name.part" ".mirror/$name"; changed=1
