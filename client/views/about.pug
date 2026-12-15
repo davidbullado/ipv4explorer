@@ -180,6 +180,62 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
         | In both layouts every square is a block of consecutive addresses, and the tile labels
         | show its first and last addresses.
 
+      h2#privacy Privacy
+      p
+        | This site has no accounts, no cookies, no analytics and no ads. Fonts, icons and flags
+        | are served by the site itself: your browser contacts no other website.
+      ul
+        li
+          b Server logs.
+          |  Like most websites, the server records each request: your IP address, the date,
+          |  the page or tile requested, and what your browser sends with it (its name and version, the previous page).
+          |  These logs are used only to keep the site secure and working, and are deleted after 14 days.
+          |  Legal basis: legitimate interest (Article 6(1)(f) GDPR).
+        li
+          b Rate limiting.
+          |  To protect the server, your IP address is kept in memory for about one minute to count your requests.
+        li
+          b Your settings
+          |  (the layout chosen and whether you closed the welcome card) are stored in your browser only, and never sent.
+        li
+          b "You are here"
+          |  shows your IP address back to you. If you browse over IPv6, your browser asks
+          |
+          code v4.ipv4.dev.sarl
+          |  for your IPv4 address; that request is logged like any other.
+        li
+          b Whois
+          |  requests are sent by the server to the registry, with the address you selected, not yours.
+          |  The records shown are the registries' public data and are not stored.
+        li
+          b Service providers.
+          |  Cloudflare (content delivery and protection against attacks; it may process data in the United States
+          |  under the EU-US Data Privacy Framework) and DigitalOcean (hosting, in London) process requests on behalf
+          |  of the site. The site is also served from a server operated by the publisher in France.
+      p
+        | You can ask for access to, correction or deletion of data concerning you, or object to its processing,
+        | by writing to
+        |
+        a(href='mailto:contact@ipv4.dev.sarl') contact@ipv4.dev.sarl
+        | . You can also lodge a complaint with your data protection authority (in France, the
+        |
+        a(href='https://www.cnil.fr' target='_blank' rel='noopener') CNIL
+        | ).
+
+      h2#legal Legal notice
+      dl
+        dt Publisher
+        dd
+          | David Bullado, as a private individual (non-commercial project). Contact:
+          |
+          a(href='mailto:contact@ipv4.dev.sarl') contact@ipv4.dev.sarl
+          | .
+        dt Hosting
+        dd
+          | DigitalOcean, LLC, 101 Avenue of the Americas, 10th Floor, New York, NY 10013, USA;
+          | Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA;
+          | and the publisher, in France.
+
       p.about-footer
         | Made by David Bullado.
         |

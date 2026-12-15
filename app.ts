@@ -43,16 +43,16 @@ setTileVersion(app.locals.tileVersion);
 app.locals.ipv4Lookup = /^https:\/\/[a-zA-Z0-9.-]+\/ip$/.test(ipv4Lookup) ? ipv4Lookup : "";
 
 // security headers: the page only runs its own bundle (no inline script), and
-// loads styles, fonts and images from the CDNs listed here
+// loads nothing from other sites (except the IPv4 lookup)
 app.disable('x-powered-by');
 const lookupOrigin: string = app.locals.ipv4Lookup ? new URL(app.locals.ipv4Lookup).origin : "";
 const csp: string = [
     "default-src 'self'",
     "script-src 'self'",
     // Leaflet and the bundle's CSS set inline styles
-    "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com https://fonts.googleapis.com",
-    "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com",
-    "img-src 'self' data: https://unpkg.com https://cdnjs.cloudflare.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' data:",
     ("connect-src 'self' " + lookupOrigin).trim(),
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -74,6 +74,25 @@ app.use((req, res, next) => {
 });
 
 app.use(express.static(path.join(__dirname, 'dist')));
+
+// Styles, fonts and icons of the libraries, served by the site itself rather
+// than by CDNs, which would receive the address of every visitor. The version
+// in the path lets browsers and Cloudflare keep them for a year.
+const VENDOR: [string, string, string][] = [
+    // [name in the URL, npm package, folder served]
+    ["leaflet", "leaflet", "dist"],
+    ["font-awesome", "font-awesome", ""],
+    ["flag-icons", "flag-icons", ""],
+    ["roboto-mono", "@fontsource/roboto-mono", ""],
+];
+app.locals.vendor = {};
+for (const [name, pkg, folder] of VENDOR) {
+    const dir = path.join(__dirname, "node_modules", pkg);
+    const version: string = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).version;
+    const url = "/vendor/" + name + "-" + version;
+    app.locals.vendor[name] = url;
+    app.use(url, express.static(path.join(dir, folder), { index: false, immutable: true, maxAge: "365d" }));
+}
 
 // data freshness, for an uptime monitor: 503 when the daily refresh is failing
 app.get('/health', (req, res) => {

@@ -23,12 +23,12 @@ html(lang='en')
       //- structured data (not executed: allowed by the Content-Security-Policy)
       script(type='application/ld+json')
         != JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'IPv4 Explorer', url: siteUrl + '/', description: description, applicationCategory: 'ReferenceApplication', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, author: { '@type': 'Person', name: 'David Bullado' } }).replace(/</g, '\\u003c')
-    link(rel='stylesheet', href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', crossorigin='')
-    link(rel='stylesheet' href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css' integrity='sha512-SfTiTlX6kk+qitfevl/7LibUOeJWlt9rbyDn92a1DqWOw9vWG2MFoays0sgObmWazO5BQPiFucnnEAjpAB+/Sw==' crossorigin='anonymous' referrerpolicy='no-referrer')
-    link(rel='stylesheet' href='https://cdnjs.cloudflare.com/ajax/libs/flag-icons/7.6.0/css/flag-icons.min.css' integrity='sha512-+WVTaUIzUw5LFzqIqXOT3JVAc5SrMuvHm230I9QAZa6s+QRk8NDPswbHo2miIZj3yiFyV9lAgzO1wVrjdoO4tw==' crossorigin='anonymous' referrerpolicy='no-referrer')
+    link(rel='stylesheet' href=vendor['leaflet'] + '/leaflet.css')
+    link(rel='stylesheet' href=vendor['font-awesome'] + '/css/font-awesome.min.css')
+    link(rel='stylesheet' href=vendor['flag-icons'] + '/css/flag-icons.min.css')
+    link(rel='stylesheet' href=vendor['roboto-mono'] + '/400.css')
     meta(name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
     script(src='bundle.js?v=' + assetVersion, defer)
-    style @import url('https://fonts.googleapis.com/css?family=Roboto+Mono&display=swap');
     link(rel="icon" type="image/png" href="favicon.png")
   body
     block content
