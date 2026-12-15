@@ -30,7 +30,6 @@ a {
 .whois {
     white-space: pre;
     font-family: 'Roboto Mono', monospace;
-    background-color: #f5f5f5;
 }
 
 #search input {
@@ -123,7 +122,6 @@ a {
 
 .full .whois {
     font-size: 0.85rem;
-    line-height: 1.45;
 }
 
 @media (max-width : 800px) {
@@ -616,10 +614,39 @@ a {
     display: none;
 }
 
+/* the whois source stays on top, the record scrolls under it */
+.content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* the record on a discreet grid, in the spirit of GNOME's editors: one
+   square per line, and the grid moves with the text when it scrolls
+   (background local) */
 .whois {
-    padding: 8px;
+    --cell: 1.5em;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
     margin-top: 8px;
-    border-radius: 6px;
+    padding: calc(var(--cell) / 2) 1em;
+    line-height: var(--cell);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    background-color: #fafafa;
+    background-image:
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.045) 1px, transparent 1px),
+        linear-gradient(to right, rgba(0, 0, 0, 0.045) 1px, transparent 1px);
+    background-size: var(--cell) var(--cell);
+    background-position: 0 calc(var(--cell) / 2), 0 0;
+    background-attachment: local;
+}
+
+.full .whois {
+    flex-grow: 1;
+    line-height: var(--cell);
 }
 
 .whois:empty {
@@ -627,7 +654,7 @@ a {
 }
 
 /* whois coloring: every color has a contrast of at least 4.5:1 on the
-   record's background (#f5f5f5) */
+   record's background (#fafafa) */
 .wh-comment { color: #6b6b6b; }
 .wh-key { color: #1f4e8c; font-weight: 500; }
 .wh-ip { color: #a34700; }
