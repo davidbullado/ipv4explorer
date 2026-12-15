@@ -29,3 +29,4 @@ nro-ipv4.txt
 *.tmp
 .claude/settings.local.json
 *.failed
+deploy/pc/.env
