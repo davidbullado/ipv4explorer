@@ -4,9 +4,11 @@ services:
   ipv4explorer:
     build: ../..
     restart: unless-stopped
-    env_file: .env          # IP2LOCATION_TOKEN=... and TUNNEL_TOKEN=... (not in git)
+    env_file: .env          # TUNNEL_TOKEN=... (not in git)
     environment:
       IPV4_LOOKUP_URL: https://v4.ipv4.dev.sarl/ip
+      # the droplet's data: both machines serve the same tiles
+      MIRROR_URL: https://v4.ipv4.dev.sarl/mirror
     volumes:
       - ipv4data:/data
     # the tunnel route is http://localhost:8080 for both connectors
