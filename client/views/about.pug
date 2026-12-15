@@ -33,6 +33,7 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
           |  show the registry managing the block. Each block gets a slightly different shade
           |  derived from its designation or countries, so neighbours with the same owner blend together
           |  and borders appear where the owner changes.
+          |  Diagonal stripes mark legacy blocks (see the glossary).
         li
           b Click a square
           |  to select that block: you get its range, size, registries, countries and networks,
@@ -109,6 +110,13 @@ div#about.about(role='dialog' aria-modal='true' aria-labelledby='about-title' hi
           |
           code 6.0.0.0/8
           |  for the US Army).
+        dt Legacy block
+        dd
+          | A block assigned by IANA directly to an organisation in the early days of the Internet,
+          | before the regional registries existed (ARIN was founded in 1997), and still held by it:
+          | the US Department of Defense holds twelve /8s, Apple, Ford, AT&T Bell Laboratories, PSINet and Daimler one each.
+          | A registry, usually ARIN, keeps their record and answers their whois, which is why they take its color,
+          | with diagonal stripes. Zoomed out, the map names their holder.
         dt ASN (Autonomous System Number)
         dd
           | The identifier of a network that routes its own addresses on the Internet,

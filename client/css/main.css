@@ -260,6 +260,11 @@ a {
     align-self: center;
 }
 
+/* legacy blocks: the registry color with darker diagonal stripes, as on the tiles */
+.swatch-legacy {
+    background: repeating-linear-gradient(-45deg, #eda100 0 3px, #c48600 3px 5px);
+}
+
 .legend-note,
 .legend-zoom {
     margin: 8px 0 0;
