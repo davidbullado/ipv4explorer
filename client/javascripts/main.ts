@@ -2,6 +2,7 @@ import { IPv4, Curve, setCurve } from "../../ipv4/index";
 import * as L from "leaflet";
 import {control, LatLngBounds} from "leaflet";
 import {IPv4Range} from "../../ipv4/ipv4";
+import { exportImage, ipv4Share, IRect } from "./exportImage";
 
 let mymap: L.Map = L.map("mapid").fitWorld();
 // layout of the map (Z-order or Hilbert curve), remembered by the browser
@@ -100,16 +101,22 @@ function castLPoint(p: IPoint): L.Point {
  * or two side by side (odd prefix), at the zoom where a tile is that big.
  * Works with both layouts: the first address is not always top-left.
  */
-function blockBounds(start: IPv4, prefix: number): L.LatLngBounds {
+/** the area of a block on the map, in map points (the map is 65536 x 65536) */
+function blockRect(start: IPv4, prefix: number): IRect {
     const zoom: number = Math.ceil(prefix / 2);
     const size: number = Math.pow(2, 16 - zoom);
     const end: IPv4 = new IPv4(start.pVal + Math.pow(2, 32 - prefix) - 1);
     const cell = (ip: IPv4) => ({ x: Math.floor(ip.pPoint.x / size) * size, y: Math.floor(ip.pPoint.y / size) * size });
     const a = cell(start);
     const b = cell(end);
-    return new LatLngBounds(
-        getLatLng(mymap, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }, 0),
-        getLatLng(mymap, { x: Math.max(a.x, b.x) + size, y: Math.max(a.y, b.y) + size }, 0));
+    const x: number = Math.min(a.x, b.x);
+    const y: number = Math.min(a.y, b.y);
+    return { x, y, w: Math.max(a.x, b.x) + size - x, h: Math.max(a.y, b.y) + size - y };
+}
+
+function blockBounds(start: IPv4, prefix: number): L.LatLngBounds {
+    const r: IRect = blockRect(start, prefix);
+    return new LatLngBounds(getLatLng(mymap, { x: r.x, y: r.y }, 0), getLatLng(mymap, { x: r.x + r.w, y: r.y + r.h }, 0));
 }
 
 
@@ -730,6 +737,8 @@ interface INameBlocks {
 // blocks of the network found by the search, drawn on a canvas (thousands of them)
 let highlight: L.FeatureGroup = null;
 let highlightBlocks_: number[][] = [];
+// what is highlighted, for the exported image
+let highlightInfo: { label: string, count: number, ranges: number } = null;
 const highlightRenderer: L.Canvas = L.canvas({ padding: 0.5 });
 // a block drawn smaller than this (in pixels) is shown as a dot
 const MIN_BLOCK_PX: number = 6;
@@ -752,6 +761,7 @@ function clearHighlight() {
     highlight && mymap.removeLayer(highlight);
     highlight = null;
     highlightBlocks_ = [];
+    highlightInfo = null;
     document.getElementById("highlight-chip").hidden = true;
 }
 
@@ -907,10 +917,11 @@ function showNetworkList(q: string, results: IASNGroup[], countries: ICountryMat
 }
 
 /** highlight the blocks, fit the map to them, unless the view is kept */
-function highlightBlocks(blocks: number[][], label: string) {
+function highlightBlocks(info: { blocks: number[][], count: number, ranges: number }, label: string) {
     clearSelection();
     clearHighlight();
-    highlightBlocks_ = blocks;
+    highlightBlocks_ = info.blocks;
+    highlightInfo = { label, count: info.count, ranges: info.ranges };
     const area = drawHighlight();
     // a label under the search bar says what is highlighted, with a way out
     const chip: HTMLElement = document.getElementById("highlight-chip");
@@ -937,7 +948,7 @@ function renderHighlightDetails(container: HTMLElement, info: { count: number, r
                                 truncated: boolean, largest: string[] }, blockBack: IBack) {
     const count = document.createElement("p");
     count.textContent = `${formatCount(info.count)} in ${info.ranges.toLocaleString("en-US")} `
-        + (info.ranges === 1 ? "range" : "ranges");
+        + (info.ranges === 1 ? "range" : "ranges") + `, ${ipv4Share(info.count)} of the IPv4 space`;
     const addresses = detailSection(container, "Addresses");
     addresses.appendChild(count);
     if (info.truncated) {
@@ -959,13 +970,58 @@ function renderHighlightDetails(container: HTMLElement, info: { count: number, r
     clear.className = "btn";
     clear.textContent = "Remove the highlight";
     clear.addEventListener("click", exitSearch);
-    container.appendChild(clear);
+    const buttons = document.createElement("div");
+    buttons.className = "highlight-actions";
+    buttons.appendChild(exportButton());
+    buttons.appendChild(clear);
+    container.appendChild(buttons);
+}
+
+/** "Export image": the whole map with the highlight, as a PNG */
+function exportButton(): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.setAttribute("data-ui", "exportHighlight");
+    const icon = document.createElement("i");
+    icon.className = "fa fa-download";
+    icon.setAttribute("aria-hidden", "true");
+    button.appendChild(icon);
+    button.appendChild(document.createTextNode(" Export image"));
+    return button;
+}
+
+let exporting: boolean = false;
+
+function exportHighlight() {
+    if (!highlightInfo || exporting) {
+        return;
+    }
+    exporting = true;
+    const buttons = document.querySelectorAll('[data-ui="exportHighlight"]');
+    buttons.forEach((b: HTMLButtonElement) => { b.disabled = true; b.classList.add("busy"); });
+    exportImage({
+        label: highlightInfo.label,
+        count: highlightInfo.count,
+        ranges: highlightInfo.ranges,
+        blocks: highlightBlocks_,
+        rect: (start: number, prefix: number) => blockRect(new IPv4(start), prefix),
+        hilbert: curve === "hilbert",
+        tileVersion,
+        dataDate: document.getElementById("datadate").textContent.trim(),
+    }, (error?: string) => {
+        exporting = false;
+        buttons.forEach((b: HTMLButtonElement) => { b.disabled = false; b.classList.remove("busy"); });
+        if (error) {
+            window.alert(error);
+        }
+    });
 }
 
 /** highlight every block of a network, and describe it in the panel */
 function showNetwork(asn: number, back: IBack = null) {
     queryJson(`/search/asn/${asn}`, (net: IASNBlocks) => {
-        highlightBlocks(net.blocks, `${net.name} (AS${net.asn})`);
+        highlightBlocks(net, `${net.name} (AS${net.asn})`);
         updateQueryParamIp("AS" + net.asn);
         const container = showPanelText(net.name);
         addBackButton(container, back);
@@ -979,7 +1035,7 @@ function showNetwork(asn: number, back: IBack = null) {
 /** highlight the blocks of every network with this name (e.g. 167 for the US DoD) */
 function showNetworkName(name: string, back: IBack = null) {
     queryJson(`/search/name?n=${encodeURIComponent(name)}`, (net: INameBlocks) => {
-        highlightBlocks(net.blocks, `${net.name} (${net.networks.length} networks)`);
+        highlightBlocks(net, `${net.name} (${net.networks.length} networks)`);
         updateQueryParamIp("name:" + net.name);
         const container = showPanelText(net.name);
         addBackButton(container, back);
@@ -1392,6 +1448,7 @@ const clickActions: { [name: string]: (el: HTMLElement) => void } = {
     closeAbout: () => closeAbout(),
     openWhatsNew: () => openWhatsNew(),
     closeWhatsNew: () => closeWhatsNew(),
+    exportHighlight: () => exportHighlight(),
     closeStats: () => closeStats(),
     openWelcome: () => openWelcome(),
     closeWelcome: () => closeWelcome(),
@@ -1686,7 +1743,7 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
 function showAvailable(rir: string, back: IBack = null) {
     queryJson(`/search/available?rir=${encodeURIComponent(rir)}`, (a: ICountryBlocks) => {
         const title = `Available at ${a.name}`;
-        highlightBlocks(a.blocks, title);
+        highlightBlocks(a, title);
         updateQueryParamIp("available:" + rir);
         const container = showPanelText(title);
         addBackButton(container, back);
@@ -1700,7 +1757,7 @@ function showAvailable(rir: string, back: IBack = null) {
 /** highlight the blocks of a country */
 function showCountry(code: string, back: IBack = null) {
     queryJson(`/search/country/${encodeURIComponent(code)}`, (c: ICountryBlocks) => {
-        highlightBlocks(c.blocks, c.name);
+        highlightBlocks(c, c.name);
         updateQueryParamIp("country:" + c.code);
         const container = showPanelText(c.name);
         addBackButton(container, back);

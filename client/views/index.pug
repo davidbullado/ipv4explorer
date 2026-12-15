@@ -24,12 +24,15 @@ block content
   div#highlight-chip(role='status' hidden)
     span.highlight-swatch(aria-hidden='true')
     span.highlight-label
+    button.highlight-close.highlight-export(type='button' data-ui='exportHighlight' aria-label='Export as an image' title='Export as an image')
+      i.fa.fa-download(aria-hidden='true')
     button.highlight-close(type='button' data-ui='exitSearch' aria-label='Stop highlighting' title='Stop highlighting (Esc)') ×
   div.hidden
     div#ip=myip
     div#zoomlevel=zoomlevel
     div#ipv4lookup=ipv4Lookup
     div#tileversion=tileVersion
+    div#datadate=dataDates[3]
   div#mapid
   div#notice(role='status' hidden)
     span.notice-text
