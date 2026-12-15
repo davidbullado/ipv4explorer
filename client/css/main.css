@@ -317,6 +317,12 @@ a {
     text-decoration: underline;
 }
 
+.legend-links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 14px;
+}
+
 /* "About" button under the zoom buttons */
 .about-control a {
     font-size: 15px;

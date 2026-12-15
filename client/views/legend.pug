@@ -44,6 +44,10 @@ div#legend.legend
       span Layout
       button(type='button' data-ui='setCurve' data-curve='z' title='Z-order curve: the first address of a block is at its top-left corner') Z-order
       button(type='button' data-ui='setCurve' data-curve='hilbert' title='Hilbert curve: consecutive blocks always touch each other') Hilbert
-    button.legend-about(type='button' data-ui='openAbout')
-      i.fa.fa-info-circle(aria-hidden='true')
-      |  How to read this map
+    div.legend-links
+      button.legend-about(type='button' data-ui='openAbout')
+        i.fa.fa-info-circle(aria-hidden='true')
+        |  How to read this map
+      button.legend-about(type='button' data-ui='openWhatsNew')
+        i.fa.fa-star(aria-hidden='true')
+        |  What's new

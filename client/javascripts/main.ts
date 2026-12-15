@@ -1252,6 +1252,32 @@ export function closeAbout() {
     focusBeforeAbout && focusBeforeAbout.focus();
 }
 
+// What's new: the changes visible on the site (client/views/whatsnew.pug)
+const whatsNewElement: HTMLElement = document.getElementById("whatsnew");
+let focusBeforeWhatsNew: HTMLElement = null;
+
+export function openWhatsNew() {
+    // opened from the About panel: What's new replaces it
+    if (!aboutElement.hidden) {
+        aboutElement.hidden = true;
+    } else {
+        focusBeforeWhatsNew = document.activeElement as HTMLElement;
+    }
+    whatsNewElement.hidden = false;
+    (whatsNewElement.querySelector(".about-close") as HTMLElement).focus();
+}
+
+export function closeWhatsNew() {
+    whatsNewElement.hidden = true;
+    const back = focusBeforeWhatsNew || focusBeforeAbout;
+    back && back.focus();
+}
+whatsNewElement.addEventListener("click", (e: MouseEvent) => {
+    if (e.target === whatsNewElement) {
+        closeWhatsNew();
+    }
+});
+
 // close on Escape or on a click outside the panel
 document.addEventListener("keydown", (e: KeyboardEvent) => {
     if (e.key !== "Escape") {
@@ -1261,6 +1287,8 @@ document.addEventListener("keydown", (e: KeyboardEvent) => {
     const search: HTMLInputElement = document.querySelector("#search input");
     if (!aboutElement.hidden) {
         closeAbout();
+    } else if (!whatsNewElement.hidden) {
+        closeWhatsNew();
     } else if (!notice.hidden || (document.activeElement === search && search.value)) {
         // a search failed (or is being typed): start again with an empty field
         notice.hidden = true;
@@ -1281,6 +1309,8 @@ aboutElement.addEventListener("click", (e: MouseEvent) => {
 const clickActions: { [name: string]: (el: HTMLElement) => void } = {
     openAbout: () => openAbout(),
     closeAbout: () => closeAbout(),
+    openWhatsNew: () => openWhatsNew(),
+    closeWhatsNew: () => closeWhatsNew(),
     closeStats: () => closeStats(),
     openWelcome: () => openWelcome(),
     closeWelcome: () => closeWelcome(),
@@ -1313,6 +1343,10 @@ document.addEventListener("click", (e) => {
     const el = (e.target as HTMLElement).closest ? (e.target as HTMLElement).closest("[data-ui]") as HTMLElement : null;
     const action = el && clickActions[el.getAttribute("data-ui")];
     if (action) {
+        // a link that opens a panel (href="#..." works without the script)
+        if (el.tagName === "A" && (el.getAttribute("href") || "").charAt(0) === "#") {
+            e.preventDefault();
+        }
         action(el);
     }
 });

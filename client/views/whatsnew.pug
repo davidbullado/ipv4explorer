@@ -1,0 +1,74 @@
+//- Changes visible on the site, newest first: add an entry at the top with
+//- each change worth telling visitors about.
+div#whatsnew.about(role='dialog' aria-modal='true' aria-labelledby='whatsnew-title' hidden)
+  div.about-panel
+    div.about-header
+      h1#whatsnew-title What's new
+      button.about-close(type='button' data-ui='closeWhatsNew' aria-label='Close') ×
+    div.about-content
+      p.lead
+        | What changed on the site, newest first. Every change is in the
+        |
+        a(href='https://github.com/davidbullado/ipv4explorer/commits/master' target='_blank' rel='noopener') history of the source code
+        | .
+
+      h2 15 December 2026
+      ul
+        li
+          b Legacy blocks
+          |  stand out: the /8s assigned before the regional registries existed, and still held by their
+          |  original owner, get diagonal stripes, and their holder is named when zoomed out.
+          |  The US Department of Defense holds twelve of them.
+        li
+          | Fonts, icons and flags are served by the site itself: your browser no longer contacts other sites.
+          | The About panel has a Privacy section and a legal notice.
+        li Whois answers again for the visitors who got an empty record.
+
+      h2 14 December 2026
+      ul
+        li
+          b Statistics
+          |  (the
+          |
+          i.fa.fa-bar-chart(aria-hidden='true')
+          |  button): the largest networks and organisations, countries and registries,
+          |  and the addresses still available in each registry. A click highlights them on the map.
+        li Search by country, a welcome card with examples, and a title for the site.
+        li A zoom scale on the left: the size of a block at each level, and a click zooms there.
+        li The magnifier next to "You are here" zooms smoothly down to your address.
+        li Search results keep their own colors, and the rest of the map is grayed out.
+        li Common English names for countries and territories.
+        li The whois record really fills the screen when enlarged on a computer.
+        li Faster tiles, served from Cloudflare's cache, and updates without interruption.
+
+      h2 13 December 2026
+      ul
+        li
+          | Networks sharing a name are grouped: a single click highlights the 167 networks of
+          | the US Department of Defense.
+        li Back links between search results, and a way out of a search (× or Escape).
+        li Whois: choose the server to ask (the registries, IANA, RADb).
+        li A new color palette, easier to tell apart, also with color blindness.
+        li Fixed stray shapes at the corners of tiles, and a black screen when switching layouts.
+
+      h2 12 December 2026
+      ul
+        li
+          b The Hilbert layout,
+          |  switchable in the legend.
+        li Search by network (AS number or name) and by block (CIDR notation).
+        li
+          | A legend and an About panel. The registry of each range comes from the registries' own
+          | statistics, which follow transfers between them.
+        li
+          | Clicking a block shows its range, size, countries (with flags) and networks, with the share of each,
+          | and its whois record, with Copy and Enlarge buttons.
+        li "You are here" shows your address on the map, also if you browse over IPv6.
+        li Shared links show a preview, and zoomed-in tiles name the organisation and the country.
+
+      h2 Earlier
+      ul
+        li 2023: select a block to see its details.
+        li 2021: the address and zoom level in the page address, a whois button.
+        li 2019: a search bar, whois records and network names.
+        li 2018: the first version, the whole IPv4 space as a zoomable map.
