@@ -1089,6 +1089,83 @@ function resetWhois() {
     (document.querySelector("#show .whois-copy") as HTMLElement).hidden = true;
 }
 
+/*
+ * Whois coloring: comments, field names, and in the values the addresses and
+ * blocks, AS numbers, e-mails and web addresses. The record is built from
+ * text nodes and spans (never parsed as HTML), so a record cannot inject
+ * markup, and textContent (used by Copy) stays the plain record.
+ */
+const WHOIS_COMMENT = /^\s*[#%]/;
+// "NetRange:", "inetnum:", "Registrant Name:"... then at least one space
+const WHOIS_FIELD = /^(\s*)([A-Za-z][A-Za-z0-9 _.\/()-]{0,40}?:)(\s+|$)/;
+const WHOIS_TOKENS: [RegExp, string][] = [
+    [/^https?:\/\/[^\s<>"]+/, "wh-url"],
+    [/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, "wh-mail"],
+    [/^(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?:\/\d{1,2})?(?![\d.])/, "wh-ip"],
+    [/^AS\d+(?!\w)/, "wh-asn"],
+];
+
+function span(parent: Node, cls: string, text: string) {
+    const el = document.createElement("span");
+    el.className = cls;
+    el.textContent = text;
+    parent.appendChild(el);
+}
+
+/** the values of a line: plain text with the tokens in spans */
+function whoisValue(parent: Node, text: string) {
+    let plain = "";
+    let i = 0;
+    while (i < text.length) {
+        // tokens start at a word boundary only (not "xAS12" or "a1.2.3.4")
+        const atBoundary = i === 0 || !/[A-Za-z0-9.]/.test(text.charAt(i - 1));
+        let matched = false;
+        if (atBoundary) {
+            const rest = text.slice(i);
+            for (const [re, cls] of WHOIS_TOKENS) {
+                const m = re.exec(rest);
+                if (m) {
+                    if (plain) {
+                        parent.appendChild(document.createTextNode(plain));
+                        plain = "";
+                    }
+                    span(parent, cls, m[0]);
+                    i += m[0].length;
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if (!matched) {
+            plain += text.charAt(i);
+            i++;
+        }
+    }
+    if (plain) {
+        parent.appendChild(document.createTextNode(plain));
+    }
+}
+
+function showWhoisRecord(box: HTMLElement, record: string) {
+    box.textContent = "";
+    const lines = record.split("\n");
+    lines.forEach((line, n) => {
+        const field = WHOIS_FIELD.exec(line);
+        if (WHOIS_COMMENT.test(line)) {
+            span(box, "wh-comment", line);
+        } else if (field) {
+            box.appendChild(document.createTextNode(field[1]));
+            span(box, "wh-key", field[2]);
+            whoisValue(box, line.slice(field[1].length + field[2].length));
+        } else {
+            whoisValue(box, line);
+        }
+        if (n < lines.length - 1) {
+            box.appendChild(document.createTextNode("\n"));
+        }
+    });
+}
+
 export function whoisClick() {
     const show: HTMLElement = document.getElementById("show");
     if (whoisState !== "none") {
@@ -1110,7 +1187,11 @@ export function whoisClick() {
             return;  // another selection, or hidden meanwhile
         }
         whoisState = "loaded";
-        box.textContent = record.trim() || "No whois record found.";
+        if (record.trim()) {
+            showWhoisRecord(box, record.trim());
+        } else {
+            box.textContent = "No whois record found.";
+        }
         if (answered && answered !== "default") {
             source.textContent = "Server: " + answered;
         }

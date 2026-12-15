@@ -626,6 +626,14 @@ a {
     display: none;
 }
 
+/* whois coloring: every color has a contrast of at least 4.5:1 on the
+   record's background (#f5f5f5) */
+.wh-comment { color: #6b6b6b; }
+.wh-key { color: #1f4e8c; font-weight: 500; }
+.wh-ip { color: #a34700; }
+.wh-asn { color: #6a3fb5; }
+.wh-mail, .wh-url { color: #08734f; }
+
 /* ------------------------------------------------------------------ */
 /* Details panel styled like the legend                                */
 /* ------------------------------------------------------------------ */
