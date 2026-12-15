@@ -12,6 +12,9 @@
 #                              it accepts the Let's Encrypt Subscriber Agreement
 #   TUNNEL_TOKEN=...           optional: token of a Cloudflare tunnel; the droplet
 #                              runs one of its connectors (route: http://localhost:8080)
+#                              and, with V4_HOST, lets the other connectors copy its
+#                              data (deploy/pc), so that every machine serves the
+#                              same site
 set -euo pipefail
 
 BRANCH="${1:-production}"
@@ -180,8 +183,9 @@ else
   echo "WARNING: could not fetch Cloudflare's address ranges, keeping the current ones"
 fi
 
+MIRROR_CONF=/etc/nginx/ipv4explorer-mirror.conf
 write_nginx() {
-  local tls_conf="" v4_tls="" cf_only=""
+  local tls_conf="" v4_tls="" cf_only="" mirror=""
   if [ -s "$CERT" ] && [ -s "$KEY" ]; then
     chmod 600 "$KEY"
     tls_conf="    listen 443 ssl default_server;
@@ -243,6 +247,7 @@ NGINX_PROXY
     ssl_certificate_key $LE_LIVE/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;"
   fi
+  [ -s "$MIRROR_CONF" ] && mirror="    include $MIRROR_CONF;"
   cat >> /etc/nginx/sites-available/ipv4explorer <<NGINX_V4
 
 server {
@@ -260,6 +265,7 @@ $v4_tls
         add_header Cache-Control "no-store" always;
         return 200 \$remote_addr;
     }
+$mirror
     location / {
         return 404;
     }
@@ -273,6 +279,39 @@ else
   echo "No origin certificate in $CERT: HTTP only (Cloudflare SSL mode must be Flexible)"
 fi
 mkdir -p "$LE_WEBROOT"
+# The other machines of the tunnel (deploy/pc) copy the data of this one, so
+# that they serve the same tiles (same tile version, same Cloudflare cache).
+# They prove they belong to the tunnel with a key derived from its token; the
+# file is only readable by root.
+TUNNEL_TOKEN="$(conf TUNNEL_TOKEN)"
+if [ -n "$TUNNEL_TOKEN" ] && [ -n "$V4_HOST" ]; then
+  MIRROR_KEY="$(printf 'ipv4explorer-mirror:%s' "$TUNNEL_TOKEN" | sha256sum | cut -d' ' -f1)"
+  ( umask 077; cat > "$MIRROR_CONF" <<MIRROR
+    # data files for the other connectors of the tunnel (deploy/pc/run.sh)
+    location ~ ^/mirror/(IP2LOCATION-LITE-DB1\.CSV|IP2LOCATION-LITE-ASN\.CSV|nro-ipv4\.txt)\$ {
+        if (\$http_x_mirror_key != "$MIRROR_KEY") {
+            return 403;
+        }
+        default_type application/octet-stream;
+        alias $APP_DIR/\$1;
+    }
+    location = /mirror/ipv4-address-space.csv {
+        if (\$http_x_mirror_key != "$MIRROR_KEY") {
+            return 403;
+        }
+        default_type application/octet-stream;
+        alias $APP_DIR/build-tiles/ipv4-address-space.csv;
+    }
+MIRROR
+  )
+  unset MIRROR_KEY
+  # nginx reads the data files (world-readable) through the app's home: let it
+  # through, without listing it
+  chmod o+x "$APP_HOME"
+else
+  rm -f "$MIRROR_CONF"
+fi
+unset TUNNEL_TOKEN
 write_nginx
 rm -f /etc/nginx/sites-enabled/default
 ln -sf /etc/nginx/sites-available/ipv4explorer /etc/nginx/sites-enabled/ipv4explorer

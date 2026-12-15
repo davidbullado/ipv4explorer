@@ -24,3 +24,15 @@ SETUP_URL="$REPO_RAW/$COMMIT/deploy/setup-droplet.sh"
 echo "==> Deploying production ${COMMIT:0:7} on $HOST"
 ssh -o BatchMode=yes -o ConnectTimeout=15 "$HOST" \
   "curl -fsSL '$SETUP_URL' -o setup.sh && bash setup.sh"
+
+# The second machine behind the tunnel (deploy/pc), when it runs here: rebuild
+# it with the code just deployed, so that both serve the same tile version.
+PC_COMPOSE="$(dirname "$0")/pc/compose.yaml"
+if command -v docker >/dev/null && [ -n "$(docker compose -f "$PC_COMPOSE" ps -q 2>/dev/null)" ]; then
+  if [ -n "$(git status --porcelain --untracked-files=no)" ] || ! git diff --quiet HEAD "$COMMIT" --; then
+    echo "==> Second machine NOT rebuilt: this checkout differs from production ${COMMIT:0:7}"
+  else
+    echo "==> Rebuilding the second machine"
+    docker compose -f "$PC_COMPOSE" up -d --build --quiet-pull
+  fi
+fi

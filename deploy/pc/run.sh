@@ -1,20 +1,68 @@
 #!/bin/bash
-# Container entry point: data, site, then the tunnel connector; every night,
-# new data. The connector is only up while the site answers: while the site
-# reloads, Cloudflare sends every visitor to the droplet's connector.
+# Container entry point: data, site, then the tunnel connector.
+#
+# The data is a copy of the droplet's (MIRROR_URL), not a download of its own:
+# with the same data and the same code, both machines serve the same tile
+# version, so the tiles the droplet warms in Cloudflare's cache serve the
+# visitors of this machine too. Every few minutes, new data on the droplet is
+# copied and the site restarts with it.
+#
+# The connector is only up while the site answers: while the site reloads,
+# Cloudflare sends every visitor to the droplet's connector.
 set -u
 DATA=${DATA:-/data}
 APP=${APP:-/app}
+MIRROR_URL=${MIRROR_URL:-}
+CHECK_EVERY=${CHECK_EVERY:-300}
 cd "$DATA"
-mkdir -p build-tiles
+mkdir -p build-tiles .mirror
 cp "$APP/refresh_ip2location.sh" "$DATA/"
 
-app_pid=""; tunnel_pid=""
+# published name on the droplet -> file read by the app
+FILES="IP2LOCATION-LITE-DB1.CSV:IP2LOCATION-LITE-DB1.CSV
+IP2LOCATION-LITE-ASN.CSV:IP2LOCATION-LITE-ASN.CSV
+nro-ipv4.txt:nro-ipv4.txt
+ipv4-address-space.csv:build-tiles/ipv4-address-space.csv"
 
-refresh() {
-  echo "$(date '+%F %T') refreshing data"
-  IP2LOCATION_TOKEN="$IP2LOCATION_TOKEN" ./refresh_ip2location.sh \
-    || echo "WARNING: some data could not be refreshed, keeping the current data"
+app_pid=""; tunnel_pid=""
+mirror_key=""
+if [ -n "$MIRROR_URL" ] && [ -n "${TUNNEL_TOKEN:-}" ]; then
+  mirror_key="$(printf 'ipv4explorer-mirror:%s' "$TUNNEL_TOKEN" | sha256sum | cut -d' ' -f1)"
+fi
+
+# Download the files that changed on the droplet into .mirror/ (the request
+# carries the date of our copy: unchanged files are not sent again).
+# Sets $changed; fails if the droplet cannot be reached.
+fetch() {
+  changed=0
+  local line name file ref code
+  while IFS=: read -r name file; do
+    ref=".mirror/$name"; [ -f "$ref" ] || ref="$file"
+    code=$(curl -fsS -R --max-time 300 -H "X-Mirror-Key: $mirror_key" \
+      $([ -f "$ref" ] && echo "-z $ref") -o ".mirror/$name.part" -w '%{http_code}' \
+      "$MIRROR_URL/$name") || { rm -f ".mirror/$name.part"; return 1; }
+    if [ "$code" = 200 ]; then
+      mv ".mirror/$name.part" ".mirror/$name"; changed=1
+    else
+      rm -f ".mirror/$name.part"
+    fi
+  done <<< "$FILES"
+}
+
+# Copy the droplet's data. 0: new data installed, 1: nothing new, 2: error.
+sync_data() {
+  [ -n "$mirror_key" ] || return 2
+  rm -f .mirror/*
+  fetch || { echo "$(date '+%F %T') WARNING: cannot copy the droplet's data, keeping the current data"; return 2; }
+  [ "$changed" = 1 ] || return 1
+  # the droplet may still be writing its new files: wait until nothing moves
+  while sleep 60; fetch || return 2; [ "$changed" = 1 ]; do :; done
+  local name file
+  while IFS=: read -r name file; do
+    [ -f ".mirror/$name" ] && mv ".mirror/$name" "$file"
+  done <<< "$FILES"
+  echo "$(date '+%F %T') new data copied from the droplet"
+  return 0
 }
 
 start_app() {
@@ -42,16 +90,20 @@ stop() {
 }
 trap 'stop; exit 0' TERM INT
 
-refresh
+[ -n "$mirror_key" ] || echo "WARNING: no MIRROR_URL or TUNNEL_TOKEN: the data is not copied from the droplet"
+sync_data
+if [ ! -f IP2LOCATION-LITE-ASN.CSV ] && [ -n "${IP2LOCATION_TOKEN:-}" ]; then
+  # first start without the droplet: our own download (different tile version)
+  echo "no data from the droplet: downloading it"
+  ./refresh_ip2location.sh || echo "WARNING: some data could not be downloaded"
+fi
 start_app || exit 1
 start_tunnel
 while true; do
-  # next refresh at 05:00 (the droplet refreshes at 04:00)
-  now=$(date +%s); next=$(date -d "05:00" +%s)
-  [ "$next" -le "$now" ] && next=$(date -d "tomorrow 05:00" +%s)
-  sleep $((next - now)) & wait $!
-  refresh
-  stop
-  start_app || exit 1
-  start_tunnel
+  sleep "$CHECK_EVERY" & wait $!
+  if sync_data; then
+    stop
+    start_app || exit 1
+    start_tunnel
+  fi
 done
