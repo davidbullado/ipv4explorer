@@ -28,7 +28,8 @@ appear.
 number (`AS15169`) or by name (`google`), or a country. Every block it holds is
 highlighted. Networks with the same name are grouped: the 167 networks of the
 US Department of Defense light up together. A search can be exported as an
-image of the whole map, with a title and the number of addresses.
+image of the whole map, with a title and the number of addresses, and the
+camera button saves the part of the map on screen.
 
 ![The 167 networks of the US Department of Defense highlighted](docs/screenshots/search.png)
 
