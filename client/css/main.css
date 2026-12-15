@@ -913,7 +913,7 @@ a {
 }
 
 [data-ui="exportHighlight"].busy,
-[data-ui="exportHighlight"]:disabled {
+.camera-control a.busy {
     cursor: progress;
     opacity: 0.6;
 }
@@ -963,7 +963,8 @@ a {
 /* Statistics panel (rankings as horizontal bars)                      */
 /* ------------------------------------------------------------------ */
 
-.stats-control a {
+.stats-control a,
+.camera-control a {
     font-size: 14px;
     color: #333;
 }

@@ -2,7 +2,7 @@ import { IPv4, Curve, setCurve } from "../../ipv4/index";
 import * as L from "leaflet";
 import {control, LatLngBounds} from "leaflet";
 import {IPv4Range} from "../../ipv4/ipv4";
-import { exportImage, ipv4Share, IRect } from "./exportImage";
+import { exportImage, ipv4Share, IRect, IView } from "./exportImage";
 
 let mymap: L.Map = L.map("mapid").fitWorld();
 // layout of the map (Z-order or Hilbert curve), remembered by the browser
@@ -993,29 +993,101 @@ function exportButton(): HTMLButtonElement {
 
 let exporting: boolean = false;
 
-function exportHighlight() {
-    if (!highlightInfo || exporting) {
-        return;
-    }
+/** "200,026,880 IPv4 addresses in 6,929 ranges, 4.66% of the IPv4 space" */
+function addressSummary(count: number, ranges?: number): string {
+    const addresses: string = count.toLocaleString("en-US") + (count === 1 ? " IPv4 address" : " IPv4 addresses");
+    const inRanges: string = ranges === undefined ? ""
+        : ` in ${ranges.toLocaleString("en-US")} ` + (ranges === 1 ? "range" : "ranges");
+    return `${addresses}${inRanges}, ${ipv4Share(count)} of the IPv4 space`;
+}
+
+/** draw and download the image; the buttons wait meanwhile */
+function runExport(title: string, subtitle: string, view: IView) {
     exporting = true;
-    const buttons = document.querySelectorAll('[data-ui="exportHighlight"]');
-    buttons.forEach((b: HTMLButtonElement) => { b.disabled = true; b.classList.add("busy"); });
+    const buttons = document.querySelectorAll('[data-ui="exportHighlight"], .camera-control a');
+    buttons.forEach((b: HTMLElement) => { b.setAttribute("aria-disabled", "true"); b.classList.add("busy"); });
     exportImage({
-        label: highlightInfo.label,
-        count: highlightInfo.count,
-        ranges: highlightInfo.ranges,
+        title,
+        subtitle,
         blocks: highlightBlocks_,
         rect: (start: number, prefix: number) => blockRect(new IPv4(start), prefix),
         hilbert: curve === "hilbert",
         tileVersion,
         dataDate: document.getElementById("datadate").textContent.trim(),
+        view,
     }, (error?: string) => {
         exporting = false;
-        buttons.forEach((b: HTMLButtonElement) => { b.disabled = false; b.classList.remove("busy"); });
+        buttons.forEach((b: HTMLElement) => { b.removeAttribute("aria-disabled"); b.classList.remove("busy"); });
         if (error) {
             window.alert(error);
         }
     });
+}
+
+/** the whole map, with what is highlighted */
+function exportHighlight() {
+    if (!highlightInfo || exporting) {
+        return;
+    }
+    runExport(highlightInfo.label, addressSummary(highlightInfo.count, highlightInfo.ranges), null);
+}
+
+/**
+ * The part of the map on screen (camera button). Its title is what is
+ * highlighted or, without a search, the block around the center of the
+ * screen that is about the size of the screen, with its main network.
+ */
+function exportView() {
+    if (exporting) {
+        return;
+    }
+    const zoom: number = mymap.getZoom();
+    const tileZoom: number = Math.round(zoom);
+    const ratio: number = Math.pow(2, tileZoom - zoom);
+    const size: L.Point = mymap.getSize();
+    const origin: L.Point = mymap.project(mymap.containerPointToLatLng([0, 0]), tileZoom);
+    // only the map: the black around it is left out
+    const world: number = 256 * Math.pow(2, tileZoom);
+    const x0: number = Math.max(0, Math.round(origin.x));
+    const y0: number = Math.max(0, Math.round(origin.y));
+    const x1: number = Math.min(world, Math.round(origin.x + size.x * ratio));
+    const y1: number = Math.min(world, Math.round(origin.y + size.y * ratio));
+    if (x1 <= x0 || y1 <= y0) {
+        return;
+    }
+    const view: IView = { zoom: tileZoom, x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    if (highlightInfo) {
+        runExport(highlightInfo.label, addressSummary(highlightInfo.count, highlightInfo.ranges), view);
+        return;
+    }
+    // the block: a cell of the map at a zoom where a tile is as large as the screen
+    const cellZoom: number = Math.max(0, Math.min(16,
+        tileZoom - Math.ceil(Math.log(Math.max(view.width, view.height) / 256) / Math.LN2)));
+    const center: L.Point = getAbsolutePoint(mymap, mymap.getCenter());
+    const cell: number = Math.pow(2, 16 - cellZoom);
+    const clamp = (v: number) => Math.max(0, Math.min(0xFFFF, v));
+    const ip: IPv4 = new IPv4(0);
+    ip.pPoint = { x: Math.floor(clamp(center.x) / cell) * cell, y: Math.floor(clamp(center.y) / cell) * cell };
+    const prefix: number = 2 * cellZoom;
+    const cidr: string = `${ip.toString()}/${prefix}`;
+    const count: number = Math.pow(2, 32 - prefix);
+    exporting = true;
+    const fallback = () => { exporting = false; runExport(cidr, addressSummary(count), view); };
+    fetch(`/block/range/${ip.toString()}/${prefix}`).then((r) => r.ok ? r.json() : null).then((b: IBlockInfo) => {
+        let name: string = "";
+        if (b) {
+            const asn: IShare = b.asns && b.asns[0];
+            if (asn && asn.share >= 0.5 && asn.name !== "No network announced") {
+                name = asn.name;
+            } else if (b.designations && b.designations.length === 1) {
+                name = b.designations[0];
+            } else if (b.rir) {
+                name = b.rir;
+            }
+        }
+        exporting = false;
+        runExport(name ? `${cidr} · ${name}` : cidr, addressSummary(count), view);
+    }, fallback);
 }
 
 /** highlight every block of a network, and describe it in the panel */
@@ -1791,6 +1863,26 @@ const StatsControl = L.Control.extend({
     }
 });
 new StatsControl({ position: "topleft" }).addTo(mymap);
+
+// camera: the part of the map on screen as an image
+const CameraControl = L.Control.extend({
+    onAdd: function () {
+        const container: HTMLElement = L.DomUtil.create("div", "leaflet-bar camera-control");
+        const button: HTMLAnchorElement = L.DomUtil.create("a", "", container) as HTMLAnchorElement;
+        button.href = "#";
+        button.title = "Save this view as an image";
+        button.setAttribute("role", "button");
+        button.setAttribute("aria-label", "Save this view as an image");
+        button.innerHTML = '<i class="fa fa-camera" aria-hidden="true"></i>';
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.on(button, "click", (e: Event) => {
+            L.DomEvent.preventDefault(e);
+            exportView();
+        });
+        return container;
+    }
+});
+new CameraControl({ position: "topleft" }).addTo(mymap);
 
 // ---------------------------------------------------------------------------
 // Welcome card (first visit) and search examples
