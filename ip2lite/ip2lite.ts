@@ -28,7 +28,11 @@ export interface IWhois {
     whois: string,
     host: string,
     designation: string,
-    date: string
+    date: string,
+    /** assigned by IANA to its holder before the regional registries existed
+     * (US DoD, Apple, Ford...), and still held: the registry only keeps its
+     * record. Blocks returned to a registry ("Administered by ...") are not. */
+    legacy: boolean
 }
 let ip2lite: {
     ipArray: IDataIP[],
@@ -72,7 +76,8 @@ var processRow = (row) : IWhois => {
         whois: whois,
         host: host,
         designation: row.Designation,
-        date: row.Date
+        date: row.Date,
+        legacy: row["Status [1]"] === "LEGACY" && !/^Administered by/.test(row.Designation)
     };
 };
 

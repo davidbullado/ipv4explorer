@@ -19,6 +19,50 @@ export const RIR_COLORS: { [rir: string]: string } = {
   IANA: "#e1e0d9",     // reserved: neutral gray
 };
 
+/**
+ * Legacy blocks: /8s assigned by IANA to their holder before the regional
+ * registries existed, and still held. Their registry color gets diagonal
+ * stripes, and zoomed out the holder is the main label. The US Department of
+ * Defense holds twelve of them under various IANA designations.
+ */
+const DOD_PREFIXES: number[] = [6, 11, 21, 22, 26, 28, 29, 30, 33, 55, 214, 215];
+
+/** the holder of the legacy /8 containing this address ("US DoD" for the DoD), or null */
+function legacyHolder(resWhois): string {
+  if (!resWhois.length || !resWhois.every((r) => r.legacy && r.designation === resWhois[0].designation)) {
+    return null;
+  }
+  const first = Number(resWhois[0].ip.split(".")[0]);
+  return DOD_PREFIXES.indexOf(first) >= 0 ? "US DoD" : resWhois[0].designation;
+}
+
+// stripes of the legacy blocks used by the tile being built, by fill color
+let usedStripes: Set<string> = new Set();
+
+/**
+ * Fill of a tile: its color, or for a legacy block a pattern of that color
+ * with darker diagonal stripes. The pattern repeats every 16 px in the tile's
+ * coordinates, so the stripes continue from one tile to the next.
+ */
+function tileFill(color: string, legacy: string): string {
+  if (!legacy) {
+    return color;
+  }
+  usedStripes.add(color);
+  return `url(#legacy-${color.replace("#", "")})`;
+}
+
+function stripeDefs(): string {
+  let defs = "";
+  usedStripes.forEach((color) => {
+    defs += `<pattern id="legacy-${color.replace("#", "")}" patternUnits="userSpaceOnUse" width="16" height="16">
+      <rect width="16" height="16" fill="${color}" />
+      <path d="M-2,2 L2,-2 M0,16 L16,0 M14,18 L18,14" stroke="#000" stroke-opacity="0.13" stroke-width="5" />
+    </pattern>`;
+  });
+  return defs;
+}
+
 function getColorFromWhois ({whois, designation}) {
   if (!designation || designation === ""){
     designation = "void";
@@ -150,7 +194,8 @@ export function getXYTile (point) {
   const rir: string = getRIR(ipTile.pVal, ipTile.getLastIPMask(point.z * 2).pVal);
   const whois: string = rir !== null ? rir : resWhois[0].whois;
 
-  let res= {x: point.x, y: point.y, z: point.z, desc: null, countryCode: null, asn: null, whois: whois, date: null, ip: strIP, ipEnd: ipTile.getLastIPMask(point.z * 2).pString, svg:null};
+  let res= {x: point.x, y: point.y, z: point.z, desc: null, countryCode: null, asn: null, whois: whois, date: null, ip: strIP, ipEnd: ipTile.getLastIPMask(point.z * 2).pString, svg:null,
+    legacy: legacyHolder(resWhois)};
   
   if ( point.z > 5 ) {
       const countries = getCountriesInfo(ipTile.pVal, point.z);
@@ -200,7 +245,7 @@ export function isTileInfoMoreThanOne (point) {
 };
 
 function compareTiles (tile1, tile2) {
-  return tile1.desc === tile2.desc && tile1.whois === tile2.whois ;
+  return tile1.desc === tile2.desc && tile1.whois === tile2.whois && tile1.legacy === tile2.legacy;
 };
 
 /**
@@ -446,9 +491,10 @@ function tileConstructSVG (coord, z_level, zinit) {
   const date        = currentTile.date;
   const asn         = currentTile.asn;
 
-  const fillRect = getColorFromWhois({whois,designation});
+  const color = getColorFromWhois({whois,designation});
+  const fillRect = tileFill(color, currentTile.legacy);
 
-  textcolor = getTextColor(fillRect);
+  textcolor = getTextColor(color);
 
   var join = "";
   var rect = {
@@ -588,7 +634,20 @@ function tileConstructSVG (coord, z_level, zinit) {
   }
 
   let labels: string;
-  if (currentTile.z <= 5) {
+  if (currentTile.z <= 5 && currentTile.legacy) {
+    // zoomed out, a legacy block: its holder first, then the IANA designation
+    // (when it differs) and the registry keeping its record
+    const holderLines = wrapLines(currentTile.legacy, 16, 3);
+    const holderFirst = Math.round(122 - (holderLines.length - 1) * 27 / 2);
+    let y = holderFirst + (holderLines.length - 1) * 27 + 27;
+    labels = textLines(holderLines, holderFirst, 27, 25, textcolor);
+    if (designation !== currentTile.legacy) {
+      const desLines = wrapLines(designation, 28, 2);
+      labels += textLines(desLines, y, 15, 13, textcolor);
+      y += (desLines.length - 1) * 15 + 20;
+    }
+    labels += textLines(["Legacy · " + whois], y, 14, 12, textcolor, null, 0.75);
+  } else if (currentTile.z <= 5) {
     // zoomed out: the registry is the main information, then the IANA designation
     labels = `<text text-anchor="middle" x="128" y="128" font-size="28" fill="${textcolor}" >
     ${whois}
@@ -651,13 +710,14 @@ function tileConstruct ( coord) {
   
   let tile ;
   usedFlags = new Set();
+  usedStripes = new Set();
 
   if (isTileInfoMoreThanOne(coord)) {
     tile = tileConstructSubSVG ( coord, 2, coord.z);
   } else {
     tile = tileConstructSVG ( coord, 3, coord.z);
   }
-  tile.defs = flagDefs();
+  tile.defs = flagDefs() + stripeDefs();
 
   return tile;
 }
@@ -709,7 +769,7 @@ function tileConstructSubSVG (coord, rec, zinit) {
   const designation = currentTile.desc;
   //const date        = currentTile.date;
 
-  const fillRect = getColorFromWhois({whois,designation});
+  const fillRect = tileFill(getColorFromWhois({whois,designation}), currentTile.legacy);
   var {myNeighbors, myNeighborsEquals, nbEqualsBtwThem} = genMatrix (currentTile,zinit,true) ;
 myNeighborsEquals = [
     [false,false,false],

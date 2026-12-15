@@ -16,8 +16,11 @@ into four. At zoom 4 a tile is a /8 (16.7 million addresses); at the deepest
 zoom, a single address. The scale on the left shows the size of a tile.
 
 The color shows the regional registry managing the block (ARIN, RIPE NCC,
-APNIC, LACNIC, AFRINIC), or IANA for the reserved ranges. Zoom in and the
-organisations, networks (ASN) and countries appear.
+APNIC, LACNIC, AFRINIC), or IANA for the reserved ranges. Diagonal stripes
+mark legacy blocks, assigned by IANA before the registries existed and still
+held by their original owner: the US Department of Defense (twelve /8s),
+Apple, Ford... Zoom in and the organisations, networks (ASN) and countries
+appear.
 
 ## Features
 
