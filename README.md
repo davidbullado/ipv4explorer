@@ -107,6 +107,14 @@ kept 14 days. Details in the About panel of the site.
 
 ## License and data
 
+Copyright (C) 2026 David Bullado
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. See [LICENSE](LICENSE).
+
+The license covers this code, not the data, which keeps its own terms.
 This site or product includes IP2Location LITE data available from
 [https://lite.ip2location.com](https://lite.ip2location.com), licensed under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
