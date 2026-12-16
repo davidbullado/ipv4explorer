@@ -27,6 +27,30 @@ router.get("/robots.txt", (req: express.Request, res: express.Response) => {
     ].join("\n"));
 });
 
+// where to report a security issue (RFC 9116). Expires is required: it is
+// always half a year ahead, since the contact does not change.
+export function securityTxt(siteUrl: string, now: Date = new Date()): string {
+    const expires = new Date(now.getTime() + 182 * 24 * 3600 * 1000);
+    expires.setUTCHours(0, 0, 0, 0);
+    return [
+        // in two parts: the address is not in clear in the source code
+        "Contact: mailto:" + "security" + "@" + "ipv4.dev.sarl",
+        "Expires: " + expires.toISOString().replace(".000Z", "Z"),
+        "Preferred-Languages: en, fr",
+        `Canonical: ${siteUrl}/.well-known/security.txt`,
+        "",
+    ].join("\n");
+}
+
+router.get("/.well-known/security.txt", (req: express.Request, res: express.Response) => {
+    res.set("Cache-Control", "public, max-age=86400");
+    res.type("text").send(securityTxt(res.locals.siteUrl));
+});
+// the older location, still looked up
+router.get("/security.txt", (req: express.Request, res: express.Response) => {
+    res.redirect(301, "/.well-known/security.txt");
+});
+
 // well-known addresses people look up
 const FAMOUS = ["8.8.8.8", "1.1.1.1", "9.9.9.9", "208.67.222.222", "4.2.2.2", "8.8.4.4", "1.0.0.1"];
 
