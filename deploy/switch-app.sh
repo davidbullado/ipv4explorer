@@ -7,6 +7,10 @@
 # If the new instance does not answer, it is stopped and the running one stays.
 set -euo pipefail
 
+# one switch at a time (deployment, data refresh, watchdog)
+exec 9>/run/ipv4explorer-switch.lock
+flock -w 900 9
+
 UPSTREAM=/etc/nginx/ipv4explorer-upstream.conf
 active=$(grep -o '127.0.0.1:[0-9]*' "$UPSTREAM" 2>/dev/null | cut -d: -f2 || true)
 active=${active:-3000}

@@ -89,7 +89,12 @@ start_tunnel() {
 stop() {
   # connector first (it lets requests in progress finish), then the site
   [ -n "$tunnel_pid" ] && kill "$tunnel_pid" 2>/dev/null && wait "$tunnel_pid" 2>/dev/null
-  [ -n "$app_pid" ] && kill "$app_pid" 2>/dev/null && wait "$app_pid" 2>/dev/null
+  if [ -n "$app_pid" ] && kill "$app_pid" 2>/dev/null; then
+    # a stuck process may not stop: killed after 10 seconds
+    for i in $(seq 1 10); do kill -0 "$app_pid" 2>/dev/null || break; sleep 1; done
+    kill -9 "$app_pid" 2>/dev/null
+    wait "$app_pid" 2>/dev/null
+  fi
   tunnel_pid=""; app_pid=""
 }
 trap 'stop; exit 0' TERM INT
@@ -103,11 +108,28 @@ if [ ! -f IP2LOCATION-LITE-ASN.CSV ] && [ -n "${IP2LOCATION_TOKEN:-}" ]; then
 fi
 start_app || exit 1
 start_tunnel
+# Watchdog: the site is checked every WATCH_EVERY seconds; after WATCH_FAILS
+# checks in a row without an answer (a request stuck in a loop blocks Node),
+# it is restarted. New data is looked for every CHECK_EVERY seconds.
+WATCH_EVERY=${WATCH_EVERY:-30}
+WATCH_FAILS=${WATCH_FAILS:-3}
+fails=0; waited=0
+restart() { stop; start_app || exit 1; start_tunnel; fails=0; }
 while true; do
-  sleep "$CHECK_EVERY" & wait $!
-  if sync_data; then
-    stop
-    start_app || exit 1
-    start_tunnel
+  sleep "$WATCH_EVERY" & wait $!
+  waited=$((waited + WATCH_EVERY))
+  if curl -fs -o /dev/null --max-time 10 "http://127.0.0.1:${PORT}/"; then
+    fails=0
+  else
+    fails=$((fails + 1))
+    if [ "$fails" -ge "$WATCH_FAILS" ]; then
+      echo "$(date '+%F %T') WARNING: the site has not answered for $fails checks, restarting it"
+      restart
+      continue
+    fi
+  fi
+  if [ "$waited" -ge "$CHECK_EVERY" ]; then
+    waited=0
+    sync_data && restart
   fi
 done
