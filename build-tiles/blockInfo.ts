@@ -68,7 +68,26 @@ function shares<T extends { ipRangeStart: IPv4, ipRangeEnd: IPv4 }>(
 }
 
 /** Everything we know about the block start/prefix. */
+// Blocks of /8 and larger cover millions of ranges and take up to half a second
+// to compute: there are only 511 of them, kept once computed. The data never
+// changes while the server runs (new data restarts it).
+const LARGE_PREFIX = 8;
+const largeBlocks = new Map<string, IBlockInfo>();
+
 export function getBlockInfo(start: IPv4, prefix: number): IBlockInfo {
+    if (prefix > LARGE_PREFIX || start.pVal % Math.pow(2, 32 - prefix) !== 0) {
+        return computeBlockInfo(start, prefix);
+    }
+    const key = start.pVal + "/" + prefix;
+    let info = largeBlocks.get(key);
+    if (!info) {
+        info = computeBlockInfo(start, prefix);
+        largeBlocks.set(key, info);
+    }
+    return info;
+}
+
+function computeBlockInfo(start: IPv4, prefix: number): IBlockInfo {
     const end: IPv4 = start.getLastIPMask(prefix);
     const s = start.pVal;
     const e = end.pVal;

@@ -401,6 +401,11 @@ const CHAR_WIDTH = 0.5;
  * Wrap a text in lines of at most maxChars characters (a single longer word
  * keeps its own line), at most maxLines lines, with "…" when it is cut.
  */
+/** Text in a CDATA section: a "]]>" in a name would end it and break the tile. */
+export function cdata(text: string): string {
+  return "<![CDATA[" + String(text).split("]]>").join("]]]]><![CDATA[>") + "]]>";
+}
+
 function wrapLines(text: string, maxChars: number, maxLines: number): string[] {
   const lines: string[] = [];
   let line = "";
@@ -451,10 +456,10 @@ function textLines(lines: string[], firstY: number, lineHeight: number, fontSize
       const textWidth = line.length * fontSize * CHAR_WIDTH;
       const startX = Math.round(128 - (textWidth + gap + flagWidth) / 2);
       usedFlags.add(flag);
-      svg += `<text text-anchor="start" x="${startX}" y="${y}" ${attrs}><![CDATA[${line}]]></text>
+      svg += `<text text-anchor="start" x="${startX}" y="${y}" ${attrs}>${cdata(line)}</text>
       <use href="#flag-${flag}" x="${Math.round(startX + textWidth + gap)}" y="${Math.round(y - flagHeight * 0.85)}" width="${flagWidth}" height="${flagHeight}" />`;
     } else {
-      svg += `<text text-anchor="middle" x="128" y="${y}" ${attrs}><![CDATA[${line}]]></text>`;
+      svg += `<text text-anchor="middle" x="128" y="${y}" ${attrs}>${cdata(line)}</text>`;
     }
   });
   return svg;
@@ -626,7 +631,7 @@ function tileConstructSVG (coord, z_level, zinit) {
   
     for (var i=0; i < arrDesign.length; i++ ){
       let result = `<text text-anchor="${anchor}" x="${startx}" y="${starty+lineHeight*(i)}" font-size="${fontSize}" fill="${textcolor}">
-      <![CDATA[${arrDesign[i]}]]>
+      ${cdata(arrDesign[i])}
       </text>`;
       bloc += result;
     }

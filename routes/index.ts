@@ -7,6 +7,7 @@ import { IPv4Range } from '../ipv4/ipv4';
 import { getBlockInfo, IBlockInfo } from '../build-tiles/blockInfo';
 import { getASNBlocks, getNameBlocks } from '../ip2lite/asnIndex';
 import { getCountryBlocks, getAvailableBlocks } from '../ip2lite/stats';
+import { rateLimit } from './limits';
 
 const SITE_DESCRIPTION = 'All 4,294,967,296 IPv4 addresses on one map: registries, countries '
     + 'and networks, from the whole Internet down to a single address.';
@@ -113,6 +114,9 @@ function renderShared(req: express.Request, res: express.Response) {
 export { describe };
 
 const router = express.Router();
+// pages are rendered for each visit (not cached by Cloudflare), and a shared
+// selection computes its block: at most 120 pages a minute per visitor
+const pageLimit = rateLimit(120, 60000);
 
 
 function myIp(req) {
@@ -132,7 +136,7 @@ function myIp(req) {
 }
 
 
-router.get('/', (req: express.Request, res: express.Response) => {
+router.get('/', pageLimit, (req: express.Request, res: express.Response) => {
     /*
     let renderIndex = () => res.render('index', { title: 'IPv4 Explorer', myip: req.header('x-forwarded-for') || req.connection.remoteAddress });
 
@@ -149,15 +153,15 @@ router.get('/', (req: express.Request, res: express.Response) => {
     
 });
 
-router.get('/@zoom=:zoom&ip=:ip', renderShared);
+router.get('/@zoom=:zoom&ip=:ip', pageLimit, renderShared);
 // no selection, only the zoom level (e.g. after zooming on the home page)
-router.get('/@zoom=:zoom', (req: express.Request, res: express.Response) => {
+router.get('/@zoom=:zoom', pageLimit, (req: express.Request, res: express.Response) => {
     res.render('index', { title: HOME_TITLE, description: SITE_DESCRIPTION, heading: HOME_HEADING, home: true,
         canonical: res.locals.siteUrl + '/', myip: myIp(req), zoomlevel: req.params.zoom });
 });
-router.get('/@ip=:ip&zoom=:zoom', renderShared);
+router.get('/@ip=:ip&zoom=:zoom', pageLimit, renderShared);
 // a selection without a zoom level (the map did not zoom since the page loaded)
-router.get('/@ip=:ip', (req: express.Request, res: express.Response) => {
+router.get('/@ip=:ip', pageLimit, (req: express.Request, res: express.Response) => {
     req.params.zoom = String(canonicalZoom(String(req.params.ip)));
     renderShared(req, res);
 });

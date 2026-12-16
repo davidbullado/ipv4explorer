@@ -147,8 +147,33 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+# restarts the site when it stops answering (deploy/watchdog.sh)
+cat > /etc/systemd/system/ipv4explorer-watchdog.service <<EOF
+[Unit]
+Description=Restart IPv4 Explorer when it stops answering
+
+[Service]
+Type=oneshot
+ExecStart=$APP_DIR/deploy/watchdog.sh
+EOF
+
+cat > /etc/systemd/system/ipv4explorer-watchdog.timer <<EOF
+[Unit]
+Description=Check every minute that IPv4 Explorer answers
+
+[Timer]
+OnActiveSec=2min
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+EOF
+
 systemctl daemon-reload
 systemctl enable --now ipv4explorer-refresh.timer
+systemctl enable --now ipv4explorer-watchdog.timer
 # the instance nginx sends visitors to (the first setups ran a single
 # instance on port 3000)
 [ -s /etc/nginx/ipv4explorer-upstream.conf ] || echo "server 127.0.0.1:3000;" > /etc/nginx/ipv4explorer-upstream.conf
